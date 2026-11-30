@@ -60,12 +60,13 @@ export const isBlockEvent = (summary = '') =>
 
 /**
  * Tải lịch: theo link (admin / nhân viên), hoặc theo id lịch khi tài khoản không nhận link sàn (Dọn phòng):
- * fetchCalendar(url) | fetchCalendar({ ws, cal })
+ * fetchCalendar(url, token) | fetchCalendar({ ws, cal }, token)
  */
-export async function fetchCalendar(src) {
-  // gửi kèm phiên đăng nhập (máy chủ chỉ tải lịch cho người đã đăng nhập)
-  let token = '';
-  try { token = JSON.parse(localStorage.getItem('hosty:session'))?.token || ''; } catch { /* noop */ }
+export async function fetchCalendar(src, sessionToken) {
+  // gửi kèm phiên đăng nhập (máy chủ chỉ tải lịch cho người đã đăng nhập). Ưu tiên token đang dùng trong app:
+  // bản lưu trong localStorage có thể cũ (ghi chưa kịp ngay sau khi đăng nhập, hoặc bộ nhớ trình duyệt đầy không ghi được).
+  let token = sessionToken || '';
+  if (!token) { try { token = JSON.parse(localStorage.getItem('hosty:session'))?.token || ''; } catch { /* noop */ } }
   const q = typeof src === 'string' ? `url=${encodeURIComponent(src.trim())}` : `ws=${encodeURIComponent(src.ws)}&cal=${encodeURIComponent(src.cal)}`;
   const r = await fetch(`/api/ical?${q}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
   const text = await r.text();

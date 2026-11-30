@@ -180,6 +180,9 @@ export function StoreProvider({ scope, role, user, children }) {
   const [syncing, setSyncing] = useState(false);
   const stateRef = useRef(state);
   stateRef.current = state;
+  // phiên đăng nhập hiện tại (token mới nhất, kể cả sau khi đăng nhập lại / đổi mật khẩu) cho việc tải lịch sàn
+  const cloudRef = useRef(cloud);
+  cloudRef.current = cloud;
 
   // ---- trạng thái đồng bộ lên mây ----
   const baseRef = useRef(cache.current?.base ?? null);
@@ -294,12 +297,13 @@ export function StoreProvider({ scope, role, user, children }) {
   // ---- đồng bộ iCal ----
   const sync = useCallback(async (calendars) => {
     // tài khoản Dọn phòng không có link sàn (hasUrl): máy chủ tự đọc lịch theo id
-    const list = (calendars || stateRef.current.calendars).filter((c) => (c.url || (c.hasUrl && cloud?.ws)) && !c.demo);
+    const cl = cloudRef.current;
+    const list = (calendars || stateRef.current.calendars).filter((c) => (c.url || (c.hasUrl && cl?.ws)) && !c.demo);
     if (!list.length) return [];
     setSyncing(true);
     const results = await Promise.all(
       list.map(async (c) => {
-        try { return { id: c.id, ok: true, events: await fetchCalendar(c.url || { ws: cloud.ws, cal: c.id }) }; }
+        try { return { id: c.id, ok: true, events: await fetchCalendar(c.url || { ws: cl.ws, cal: c.id }, cl?.token) }; }
         catch (e) { return { id: c.id, ok: false, error: e.message }; }
       }),
     );

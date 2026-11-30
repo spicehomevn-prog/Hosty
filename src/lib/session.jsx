@@ -9,7 +9,11 @@ function loadSession() {
   try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; }
 }
 function saveSession(s) {
-  try { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); } catch { /* noop */ }
+  try { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); } catch {
+    // bộ nhớ trình duyệt đầy (thường do bản lưu tạm dữ liệu các cơ sở) -> bỏ bản lưu tạm rồi ghi lại,
+    // để phiên đăng nhập không bị kẹt ở token cũ đã hết hạn
+    try { clearCaches(); if (s) localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* noop */ }
+  }
 }
 function clearCaches() {
   try {
