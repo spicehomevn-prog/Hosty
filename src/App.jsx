@@ -171,7 +171,7 @@ function Workspace() {
     <div className="app">
       {s.plan.expired && (
         <button className="expired-bar" onClick={() => openUpgrade(null)}>
-          {s.plan.trial ? 'Hết hạn dùng thử' : `Gói ${s.plan.name} đã hết hạn`} – dữ liệu chỉ xem. <b>{!SHOW ? 'Liên hệ gia hạn' : s.plan.trial ? 'Chọn gói' : 'Gia hạn'}</b>
+          {s.plan.trial ? 'Hết hạn dùng thử' : SHOW ? `Gói ${s.plan.name} đã hết hạn` : 'Đã hết hạn'} – dữ liệu chỉ xem. <b>{!SHOW ? 'Liên hệ gia hạn' : s.plan.trial ? 'Chọn gói' : 'Gia hạn'}</b>
         </button>
       )}
       <main key={tab} className={`page page-${tab}`}>

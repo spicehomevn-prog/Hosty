@@ -107,9 +107,10 @@ function PlanPill({ plan }) {
   const soon = plan.daysLeft != null && plan.daysLeft <= 5;
   const end = plan.ends ? new Date(plan.ends).toLocaleDateString('vi-VN') : '';
   let text;
-  if (plan.expired) text = plan.trial ? 'Hết hạn dùng thử – chỉ xem' : `Gói ${plan.name} đã hết hạn ${end} – chỉ xem`;
+  if (plan.expired) text = plan.trial ? 'Hết hạn dùng thử – chỉ xem' : !SHOW ? `Đã hết hạn ${end} – chỉ xem` : `Gói ${plan.name} đã hết hạn ${end} – chỉ xem`;
   else if (plan.trial) text = `Dùng thử · còn ${plan.daysLeft} ngày`;
-  else if (plan.vip) text = 'Tài khoản VIP · đủ tính năng';
+  else if (plan.vip) text = SHOW ? 'Tài khoản VIP · đủ tính năng' : 'Hostexa · đủ tính năng';
+  else if (!SHOW) text = `Hostexa${end ? ` · dùng tới ${end}` : ' · đang hoạt động'}${soon ? ` (còn ${plan.daysLeft} ngày)` : ''}`; // giai đoạn demo: không hiện tên gói
   else text = `Gói ${plan.name}${end ? ` · dùng tới ${end}` : ''}${soon ? ` (còn ${plan.daysLeft} ngày)` : ''}`;
   const cta = plan.vip ? '' : !SHOW ? (plan.expired || soon ? 'Liên hệ gia hạn' : '') : plan.trial ? 'Chọn gói' : plan.expired || soon ? 'Gia hạn' : 'Đổi gói';
   return (
