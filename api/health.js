@@ -1,7 +1,9 @@
-// GET /api/health — kiểm tra cấu hình máy chủ (chỉ báo có/thiếu, không bao giờ trả giá trị biến)
+// GET /api/health — kiểm tra cấu hình máy chủ (chỉ báo có/thiếu, không bao giờ trả giá trị biến).
+// Đã cấu hình xong: người ngoài chỉ thấy { ok }; chi tiết chỉ cho chủ hệ thống (gửi kèm phiên đăng nhập).
+// Chưa cấu hình xong (ok = false): hiện chi tiết để biết thiếu biến nào khi cài đặt.
 import { route, send } from './_http.js';
 import { storeMode, getJSON, blobAccess } from './_store.js';
-import { configStatus, envClean } from './_auth.js';
+import { configStatus, envClean, requireUser } from './_auth.js';
 import { apifyTokenStatus } from './_apify.js';
 
 export default route(async (req, res) => {
@@ -12,6 +14,10 @@ export default route(async (req, res) => {
   }
   const c = configStatus();
   const ok = storage === 'ok' && c.authSecret === 'ok' && c.ownerUsername === 'ok' && c.ownerPassword === 'ok';
+  if (ok) {
+    const user = await requireUser(req).catch(() => null);
+    if (user?.role !== 'owner') return send(res, 200, { ok });
+  }
   send(res, 200, {
     ok,
     'Lưu trữ (Vercel Blob)': storage,

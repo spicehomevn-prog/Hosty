@@ -1,6 +1,7 @@
 // Phạm vi dữ liệu của tài khoản thành viên (Nhân viên / Dọn phòng):
 // - account.locations: id địa điểm được gán (rỗng / thiếu = mọi địa điểm)
-// - Dọn phòng (kind 'cleaner'): bỏ tên khách, số điện thoại, sàn và link iCal – chỉ còn việc dọn phòng
+// - Mọi thành viên: không nhận link iCal của sàn (hasUrl thay cho url)
+// - Dọn phòng (kind 'cleaner'): bỏ thêm tên khách, số điện thoại, sàn – chỉ còn việc dọn phòng
 // Lọc ở máy chủ: dữ liệu ngoài phạm vi không bao giờ được gửi xuống máy của thành viên.
 import { GENERIC } from '../src/lib/derive.js';
 import { getJSON } from './_store.js';
@@ -40,12 +41,15 @@ export function scopeData(data, user) {
   if (!data || !isMember(user)) return data;
   const cleaner = isCleanerUser(user);
   const rooms = roomScope(data, user);
-  if (!rooms && !cleaner) return data;
+  // mọi thành viên (nhân viên, dọn phòng) không nhận link iCal của sàn: link là "chìa khoá" xem lịch + tên khách,
+  // lộ ra thì người nghỉ việc vẫn đọc được. App tải lịch qua máy chủ theo id (/api/ical?ws&cal=).
+  const noUrl = (cals) => (cals || []).map(({ url, ...c }) => ({ ...c, hasUrl: !!url }));
+  if (!rooms && !cleaner) return { ...data, calendars: noUrl(data.calendars) };
   const inRoom = (id) => !rooms || rooms.has(id);
   const s = scopeOf(user);
   const out = { ...data };
   if (rooms) out.locations = (data.locations || []).filter((l) => s.has(l.id));
-  out.calendars = (data.calendars || []).filter((c) => inRoom(c.roomId));
+  out.calendars = noUrl((data.calendars || []).filter((c) => inRoom(c.roomId)));
   out.manual = (data.manual || []).filter((m) => inRoom(m.roomId));
   out.cleanExtra = (data.cleanExtra || []).filter((x) => inRoom(x.roomId));
   const extraRoom = new Map((data.cleanExtra || []).map((x) => [x.id, x.roomId]));
@@ -61,7 +65,7 @@ export function scopeData(data, user) {
   // task: chung (không gắn phòng) hoặc của phòng trong phạm vi; task giao cho người khác không gửi xuống
   out.tasks = (data.tasks || []).filter((t) => (!t.assignee || t.assignee === user.id) && (!t.roomId || inRoom(t.roomId)));
   if (cleaner) {
-    out.calendars = out.calendars.map(({ url, platform, ...c }) => ({ ...c, platform: '', hasUrl: !!url })); // eslint-disable-line no-unused-vars
+    out.calendars = out.calendars.map(({ platform, ...c }) => ({ ...c, platform: '' })); // eslint-disable-line no-unused-vars
     out.manual = out.manual.map(({ guest, platform, ...m }) => ({ ...m, guest: '', platform: '', note: stripPhone(m.note) })); // eslint-disable-line no-unused-vars
   }
   return out;

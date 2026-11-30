@@ -7,8 +7,14 @@
       "source": "/cal/:token",
       "destination": "/api/ical-out?k=:token"
     },
-    { "source": "/chinh-sach-bao-mat", "destination": "/index.html" },
-    { "source": "/dieu-khoan", "destination": "/index.html" }
+    {
+      "source": "/chinh-sach-bao-mat",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dieu-khoan",
+      "destination": "/index.html"
+    }
   ],
   "functions": {
     "api/finance.js": {
@@ -47,6 +53,10 @@
         {
           "key": "Strict-Transport-Security",
           "value": "max-age=63072000; includeSubDomains"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         }
       ]
     }

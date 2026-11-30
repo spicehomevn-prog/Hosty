@@ -123,7 +123,7 @@ npx vercel --prod
 - `api/ical-out.js` – lịch iCal xuất cho các sàn, truy cập qua `/cal/<mã>.ics`.
 - `api/finance.js` – dữ liệu tài chính (chỉ owner/admin): bảng giá, giá đặt phòng, khoản chi, số tổng tháng cũ; `POST ?action=ota` / Cron `?cron=ota` lấy giá Airbnb / Booking.com / Agoda qua Apify (`api/_apify.js`). Lưu riêng ở `fin/<cơ sở>.json`, không nằm trong dữ liệu mà member tải về.
 - `api/notify.js` – nhắc hẹn task: đăng ký thông báo đẩy, `?cron=push` gửi thông báo tới giờ (`api/_notify.js`, service worker `public/sw.js`).
-- `api/health.js` – kiểm tra cấu hình máy chủ (chỉ báo có/thiếu).
+- `api/health.js` – kiểm tra cấu hình máy chủ (chỉ báo có/thiếu; người ngoài chỉ thấy `ok`, chi tiết chỉ cho chủ hệ thống đã đăng nhập).
 
 ## Nhận diện
 Logo, bảng màu và bộ icon theo "Hostexa — Relay identity": biểu tượng đường relay Midnight Plum `#241A3B` với điểm đầu Violet `#7C5CE6` và điểm cuối Coral `#F0845A`; chữ Manrope 700. Icon nằm trong `src/lib/icons.jsx` (lưới 24, nét 2px, đầu tròn, một nét nhấn violet/coral, một màu khi nhỏ hơn 20px).
