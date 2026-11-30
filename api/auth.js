@@ -2,7 +2,7 @@
 // POST /api/auth {action:'change-password', oldPassword, newPassword} -> { token }
 // GET  /api/auth                                               -> { user, workspaces }
 // GET  /api/auth?members=1&ws=ID                               -> { members: [{id, name, username, role}] }
-// POST /api/auth {action:'signup', wsName, name, phone, password, consent:true, policyVersion}  -> { token, user, workspaces }   (đăng ký dùng thử, không cần đăng nhập)
+// POST /api/auth {action:'signup', wsName, name, phone, password, consent:true, policyVersion}  -> { pending:true }  (gửi yêu cầu dùng thử, chủ hệ thống duyệt trong /api/admin)
 // POST /api/auth {action:'delete-account', password, dry?}  -> xoá tài khoản của chính mình; admin duy nhất của cơ sở thì xoá cả cơ sở + dữ liệu
 // POST /api/auth {action:'add-member', ws, name} / {action:'remove-member', ws, id}  (admin cơ sở dùng thử, tối đa 1 member)
 import { createHash } from 'node:crypto';
@@ -16,21 +16,21 @@ import { cleanLocations } from './_scope.js';
 import { TRIAL, isTrial, planExpired, planOf, normPhone } from '../src/lib/plan.js';
 import { POLICY_VERSION } from '../src/lib/legal.js';
 import { deleteAccount } from './_delete.js';
+import { addRequest, loadRequests } from './_trials.js';
+import { pushSend } from './_notify.js';
 
 const SIGNUPS = 'signups.json';
 const MAX_PER_IP_DAY = 3;
-const MAX_TRIALS = 200;
 // Vercel tự đặt x-real-ip / x-vercel-forwarded-for bằng IP thật của khách (ghi đè giá trị khách tự gửi)
 const ipOf = (req) => String(req.headers?.['x-real-ip'] || req.headers?.['x-vercel-forwarded-for'] || req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || '').split(',')[0].trim();
 const ipHash = (ip) => createHash('sha256').update(`hostexa-signup:${envClean(process.env.AUTH_SECRET)}:${ip}`).digest('hex').slice(0, 16);
 
-/** Đăng ký dùng thử: tạo cơ sở gói trial (14 ngày) + tài khoản admin đăng nhập bằng SĐT */
+/** Đăng ký dùng thử: gửi yêu cầu (họ tên, SĐT Zalo, tên cơ sở tuỳ chọn, mật khẩu tự đặt) chờ chủ hệ thống duyệt */
 async function signup(req, b) {
   const wsName = String(b.wsName || '').trim().slice(0, 60);
   const name = String(b.name || '').trim().slice(0, 60);
   const phone = normPhone(b.phone);
   const password = String(b.password || '');
-  if (!wsName) throw new HttpError(400, 'Vui lòng nhập tên cơ sở');
   if (!name) throw new HttpError(400, 'Vui lòng nhập họ tên');
   if (!phone) throw new HttpError(400, 'Số điện thoại không hợp lệ');
   if (password.length < 6) throw new HttpError(400, 'Mật khẩu cần ít nhất 6 ký tự');
@@ -39,8 +39,7 @@ async function signup(req, b) {
   if (b.policyVersion !== POLICY_VERSION) throw new HttpError(409, 'Điều khoản vừa được cập nhật. Vui lòng tải lại trang rồi đăng ký lại.');
   const { accounts } = await loadAccounts({ fresh: true });
   if (accounts.some((a) => a.username === phone)) throw new HttpError(409, 'Số điện thoại này đã có tài khoản – hãy đăng nhập');
-  const { workspaces } = await loadWorkspaces({ fresh: true });
-  if (workspaces.filter(isTrial).length >= MAX_TRIALS) throw new HttpError(503, 'Đã đủ số tài khoản dùng thử, vui lòng liên hệ để được hỗ trợ');
+  if ((await loadRequests()).some((x) => x.phone === phone)) throw new HttpError(409, 'Số điện thoại này đã gửi yêu cầu dùng thử, vui lòng chờ duyệt');
   // chống spam: tối đa 3 lần đăng ký / IP / ngày (lưu dạng băm, không lưu IP thật)
   const h = ipHash(ipOf(req));
   const now = Date.now();
@@ -50,10 +49,24 @@ async function signup(req, b) {
     list.push({ at: now, ip: h, phone });
     return { list };
   }, { list: [] });
-  const ws = await createWorkspace({ name: wsName, extra: { plan: 'trial', trialEnds: now + TRIAL.days * 864e5, contact: { name, phone }, signupAt: now } });
-  await createAccount({ ws: ws.id, role: 'admin', name, username: phone, password, extra: { consent: { at: now, version: POLICY_VERSION, terms: true, privacy: true } } });
-  const r = await login(phone, password);
-  return { token: r.token, user: r.user, workspaces: await workspacesFor(r.user, { fresh: true }) };
+  // chưa tạo tài khoản: lưu yêu cầu chờ chủ hệ thống duyệt (mật khẩu chỉ lưu dạng băm)
+  const pw = await hashPassword(password);
+  const r = await addRequest({ name, phone, wsName, ...pw, consent: { at: now, version: POLICY_VERSION, terms: true, privacy: true } });
+  await pushSend('owner', null, { title: '🆕 Yêu cầu dùng thử Hostexa', body: `${name} · ${phone}${wsName ? ` · ${wsName}` : ''}`, url: '/?tab=places' }).catch(() => {});
+  return { pending: true, phone, at: r.at };
+}
+
+/** Đăng nhập: SĐT đang chờ duyệt dùng thử (đúng mật khẩu) -> báo đang chờ thay vì "sai mật khẩu" */
+async function loginOrPending(username, password) {
+  try { return await login(username, password); } catch (e) {
+    if (e.status !== 401) throw e;
+    const phone = normPhone(username);
+    const r = phone && (await loadRequests()).find((x) => x.phone === phone);
+    if (r && (await checkPassword(String(password || ''), r.salt, r.passHash))) {
+      throw new HttpError(403, 'Yêu cầu dùng thử của bạn đang chờ duyệt. Chúng tôi sẽ nhắn Zalo khi tài khoản được kích hoạt.');
+    }
+    throw e;
+  }
 }
 
 /** Admin cơ sở tự quản lý nhân viên dọn phòng (tối đa theo gói: dùng thử 1, Cơ bản 2, Nâng cao 5, Cao cấp 10, VIP không giới hạn) */
@@ -110,7 +123,7 @@ export default route(async (req, res) => {
     if (body.action === 'signup') return send(res, 200, await signup(req, body));
     if (body.action === 'add-member' || body.action === 'remove-member' || body.action === 'set-kind' || body.action === 'set-locations') return send(res, 200, await planAdmin(req, body));
     if (body.action === 'login') {
-      const { token, user } = await login(body.username, body.password);
+      const { token, user } = await loginOrPending(body.username, body.password);
       return send(res, 200, { token, user, workspaces: await workspacesFor(user, { fresh: true }) });
     }
     if (body.action === 'delete-account') {

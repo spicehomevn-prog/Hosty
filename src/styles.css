@@ -1581,3 +1581,19 @@ input.switch:checked::after { transform: translateX(18px); }
 .redate-note { margin: 8px 0 0; font-size: 13px; color: var(--yellow-ink); background: var(--yellow-soft); border-radius: 10px; padding: 8px 10px; }
 .fin-cancel { color: var(--pink-ink); font-weight: 600; }
 .link.danger { color: #C83355; display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; }
+
+/* --- Yêu cầu dùng thử --- */
+.signup-sent { text-align: center; display: grid; gap: 10px; justify-items: center; }
+.signup-sent h2 { font-family: var(--font-head); font-size: 22px; margin: 4px 0 0; }
+.signup-sent p { margin: 0; line-height: 1.5; }
+.sent-ico { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: #E6F7EF; color: var(--green); }
+.trial-req { border: 2px solid var(--violet); }
+.req-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px dashed var(--line); }
+.req-row a { color: var(--violet-ink); font-weight: 600; }
+.approved-card { display: grid; gap: 8px; background: #E6F7EF; border-radius: var(--r-sm); padding: 12px 14px; margin-bottom: 12px; }
+.approved-card > span { display: inline-flex; align-items: center; gap: 6px; color: #1E7D5C; }
+.req-badge { margin-left: 6px; background: var(--pink-ink); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; font-weight: 700; }
+.req-banner { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--violet-soft); color: var(--violet-ink); border: 2px solid var(--violet); border-radius: var(--r); padding: 14px 16px; margin: 0 0 14px; }
+.req-banner span { flex: 1; display: grid; gap: 2px; }
+.req-banner small { color: var(--ink-2); }
+.req-row .btn.tiny.primary, .approved-card .btn.tiny.primary { background: var(--nav); color: #fff; border-color: var(--nav); }

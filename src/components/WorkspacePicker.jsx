@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Building2, Plus, LogOut, ChevronRight, Loader2, Users } from '../lib/icons.jsx';
 import { useSession } from '../lib/session.jsx';
 import { roleLabel } from '../lib/perm.js';
@@ -16,6 +16,10 @@ export default function WorkspacePicker() {
   const [err, setErr] = useState('');
   const [cred, setCred] = useState(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  // yêu cầu dùng thử đang chờ chủ hệ thống duyệt
+  const [pending, setPending] = useState([]);
+  const loadPending = () => { if (role === 'owner') call('/api/admin').then((r) => setPending(r.requests || [])).catch(() => {}); };
+  useEffect(loadPending, [role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const create = async (e) => {
     e.preventDefault();
@@ -38,6 +42,14 @@ export default function WorkspacePicker() {
       </header>
       <h1 className="rise" style={{ '--i': 1 }}>Xin chào, {user?.name}</h1>
       <p className="sub rise" style={{ '--i': 2 }}>{roleLabel(role, user?.kind)} · chọn cơ sở để làm việc</p>
+
+      {pending.length > 0 && (
+        <button className="req-banner rise" style={{ '--i': 3 }} onClick={() => setAdminOpen(true)}>
+          <Users size={20} />
+          <span><b>{pending.length} yêu cầu dùng thử chờ duyệt</b><small>{pending.slice(0, 3).map((r) => r.name).join(', ')}{pending.length > 3 ? '…' : ''} · bấm để duyệt</small></span>
+          <ChevronRight size={18} />
+        </button>
+      )}
 
       <div className="ws-list stagger" style={{ '--i': 3 }}>
         {workspaces.map((w, i) => (
@@ -71,7 +83,7 @@ export default function WorkspacePicker() {
       )}
 
       <CredentialsSheet data={cred} onClose={() => setCred(null)} />
-      {adminOpen && <AdminSheet onClose={() => setAdminOpen(false)} />}
+      {adminOpen && <AdminSheet onClose={() => { setAdminOpen(false); loadPending(); refresh(); }} />}
     </div>
   );
 }

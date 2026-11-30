@@ -32,7 +32,7 @@ function Privacy() {
 
       <h2>1. Dữ liệu chúng tôi thu thập</h2>
       <ul>
-        <li><b>Tài khoản:</b> họ tên, số điện thoại (dùng làm tên đăng nhập), tên cơ sở, mật khẩu (chỉ lưu dạng băm, không đọc lại được), thời điểm bạn đồng ý Điều khoản và Chính sách này.</li>
+        <li><b>Yêu cầu dùng thử và tài khoản:</b> họ tên, số điện thoại Zalo (dùng làm tên đăng nhập và để chúng tôi liên hệ kích hoạt), tên cơ sở, mật khẩu (chỉ lưu dạng băm, không đọc lại được), thời điểm bạn đồng ý Điều khoản và Chính sách này. Yêu cầu bị từ chối được xoá ngay.</li>
         <li><b>Dữ liệu cơ sở do bạn nhập:</b> địa điểm, phòng, lịch đặt phòng (kể cả tên khách, ghi chú, số điện thoại khách nếu bạn nhập), thẻ dọn phòng, task, giá phòng, thu chi và các khoản thanh toán của cơ sở, đường dẫn lịch iCal của các sàn.</li>
         <li><b>Tài khoản nhân viên:</b> tên, tên đăng nhập, vai trò và địa điểm được giao do quản trị cơ sở tạo.</li>
         <li><b>Thông báo đẩy (nếu bạn bật):</b> địa chỉ nhận thông báo của trình duyệt, loại thiết bị và tuỳ chọn thông báo.</li>
@@ -44,7 +44,7 @@ function Privacy() {
       <ul>
         <li>Tạo và vận hành tài khoản, đồng bộ dữ liệu cơ sở giữa các thiết bị và giữa các tài khoản của cơ sở.</li>
         <li>Hiển thị lịch, thẻ dọn phòng, task, tài chính; gửi nhắc việc và thông báo trả/nhận phòng khi bạn bật.</li>
-        <li>Quản lý gói dịch vụ, gia hạn, hỗ trợ khách hàng.</li>
+        <li>Xét duyệt yêu cầu dùng thử, liên hệ qua Zalo để kích hoạt, gia hạn và hỗ trợ khách hàng.</li>
         <li>Bảo mật hệ thống, chống lạm dụng.</li>
       </ul>
       <p>Chúng tôi không bán dữ liệu cá nhân và không dùng dữ liệu của bạn để quảng cáo cho bên thứ ba.</p>
@@ -99,7 +99,7 @@ function Terms() {
       <p>Khi tạo tài khoản hoặc sử dụng Hostexa, bạn đồng ý với các điều khoản dưới đây và với <a href="/chinh-sach-bao-mat">Chính sách bảo mật</a>.</p>
 
       <h2>1. Dịch vụ</h2>
-      <p>Hostexa là phần mềm trên web giúp quản lý lịch đặt phòng (đồng bộ iCal với các sàn), dọn phòng, task, giá và tài chính cho cơ sở lưu trú. Tính năng thay đổi theo gói dịch vụ. Hostexa là công cụ hỗ trợ, không thay thế sổ sách kế toán, hợp đồng với khách hay nghĩa vụ pháp lý của chủ cơ sở.</p>
+      <p>Hostexa là phần mềm trên web giúp quản lý lịch đặt phòng (đồng bộ iCal với các sàn), dọn phòng, task, giá và tài chính cho cơ sở lưu trú. Tính năng và giới hạn (số phòng, địa điểm, nhân viên) hiển thị trong ứng dụng. Hostexa là công cụ hỗ trợ, không thay thế sổ sách kế toán, hợp đồng với khách hay nghĩa vụ pháp lý của chủ cơ sở.</p>
 
       <h2>2. Tài khoản</h2>
       <ul>
@@ -111,20 +111,19 @@ function Terms() {
       <h2>3. Dữ liệu của bạn</h2>
       <p>Dữ liệu bạn nhập thuộc về bạn. Bạn cấp cho Hostexa quyền lưu trữ và xử lý dữ liệu đó chỉ để cung cấp dịch vụ. Với dữ liệu cá nhân của khách lưu trú, bạn tự bảo đảm có căn cứ hợp pháp để thu thập và sử dụng (xem Chính sách bảo mật, mục 3). Bạn nên xuất dữ liệu sao lưu định kỳ.</p>
 
-      <h2>4. Dùng thử và gói trả phí</h2>
+      <h2>4. Dùng thử</h2>
       <ul>
-        <li>Dùng thử miễn phí 14 ngày, giới hạn số phòng và địa điểm hiển thị khi đăng ký, không cần thẻ thanh toán.</li>
-        <li>Gói trả phí tính theo bảng giá hiển thị trong ứng dụng (Cơ sở → Chọn gói), thời hạn 1, 3 hoặc 6 tháng. Giá chưa gồm VAT nếu không ghi khác.</li>
-        <li>Thanh toán bằng chuyển khoản theo hướng dẫn qua Zalo hỗ trợ; gói được kích hoạt sau khi nhận được thanh toán.</li>
-        <li>Hết hạn dùng thử hoặc gói, tài khoản chuyển sang chế độ chỉ xem; dữ liệu vẫn được giữ cho tới khi bạn xoá tài khoản.</li>
-        <li>Huỷ gói, hoàn tiền hoặc điều chỉnh: liên hệ hỗ trợ trong thời hạn gói, chúng tôi xem xét và phản hồi từng trường hợp bằng văn bản (tin nhắn) theo quy định về bảo vệ quyền lợi người tiêu dùng.</li>
+        <li>Hostexa đang trong giai đoạn dùng thử, <b>chưa thu phí</b>. Bạn gửi yêu cầu dùng thử (họ tên, số điện thoại Zalo, mật khẩu tự đặt); tài khoản chỉ hoạt động sau khi được duyệt.</li>
+        <li>Thời gian dùng thử 30 ngày kể từ khi được duyệt, giới hạn số phòng, địa điểm và nhân viên như hiển thị trong ứng dụng. Có thể được gia hạn khi bạn liên hệ hỗ trợ.</li>
+        <li>Hết thời gian dùng thử, tài khoản chuyển sang chế độ chỉ xem; dữ liệu vẫn được giữ cho tới khi bạn xoá tài khoản.</li>
+        <li>Khi Hostexa bắt đầu thu phí, chúng tôi sẽ thông báo trước bảng giá và điều kiện; bạn được chọn tiếp tục hoặc ngừng sử dụng, không tự động bị tính tiền.</li>
       </ul>
 
       <h2>5. Giá và dữ liệu từ bên thứ ba</h2>
       <p>Lịch, giá hay dữ liệu lấy từ các sàn (Airbnb, Booking.com, Agoda…) có thể chậm, thiếu hoặc sai khác với sàn. Bạn cần đối chiếu trước khi ra quyết định. Hostexa không chịu trách nhiệm với thiệt hại do dữ liệu từ bên thứ ba.</p>
 
       <h2>6. Hoạt động liên tục và giới hạn trách nhiệm</h2>
-      <p>Chúng tôi cố gắng giữ dịch vụ hoạt động ổn định nhưng không cam kết không gián đoạn. Trong phạm vi pháp luật cho phép, trách nhiệm của Hostexa đối với một khiếu nại không vượt quá số tiền bạn đã trả cho gói trong thời hạn đang dùng. Điều khoản này không loại trừ các quyền mà pháp luật bảo vệ người tiêu dùng đã bảo đảm cho bạn.</p>
+      <p>Chúng tôi cố gắng giữ dịch vụ hoạt động ổn định nhưng không cam kết không gián đoạn. Trong phạm vi pháp luật cho phép, trong giai đoạn dùng thử miễn phí Hostexa không bồi thường thiệt hại gián tiếp phát sinh từ việc sử dụng dịch vụ. Điều khoản này không loại trừ các quyền mà pháp luật bảo vệ người tiêu dùng đã bảo đảm cho bạn.</p>
 
       <h2>7. Tạm khoá và chấm dứt</h2>
       <p>Chúng tôi có thể tạm khoá tài khoản vi phạm điều khoản và sẽ thông báo lý do. Bạn có thể xoá tài khoản bất cứ lúc nào (Cơ sở → Tài khoản → Xoá tài khoản); dữ liệu bị xoá theo Chính sách bảo mật, mục 7.</p>

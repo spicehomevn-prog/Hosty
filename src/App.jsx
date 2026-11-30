@@ -20,7 +20,7 @@ import { ExpenseSheet } from './components/FinanceSheets.jsx';
 import { Sheet, Toaster } from './components/ui.jsx';
 import { LogoMark } from './components/Logo.jsx';
 import { Intro, LoadingRing } from './components/Intro.jsx';
-import { UpgradeHost, openUpgrade, LockBadge } from './components/Upgrade.jsx';
+import { UpgradeHost, openUpgrade, LockBadge, SHOW } from './components/Upgrade.jsx';
 import CleanerApp from './components/CleanerHome.jsx';
 
 // màn chào chỉ chạy 1 lần mỗi lần mở app (không chạy lại khi đăng nhập / đổi cơ sở)
@@ -171,7 +171,7 @@ function Workspace() {
     <div className="app">
       {s.plan.expired && (
         <button className="expired-bar" onClick={() => openUpgrade(null)}>
-          {s.plan.trial ? 'Hết hạn dùng thử' : `Gói ${s.plan.name} đã hết hạn`} – dữ liệu chỉ xem. <b>{s.plan.trial ? 'Chọn gói' : 'Gia hạn'}</b>
+          {s.plan.trial ? 'Hết hạn dùng thử' : `Gói ${s.plan.name} đã hết hạn`} – dữ liệu chỉ xem. <b>{!SHOW ? 'Liên hệ gia hạn' : s.plan.trial ? 'Chọn gói' : 'Gia hạn'}</b>
         </button>
       )}
       <main key={tab} className={`page page-${tab}`}>
@@ -214,7 +214,7 @@ function Workspace() {
             {can(role, 'finance') && (
               <button className={`create-tile blue ${finLocked ? 'locked' : ''}`} onClick={() => { setCreateOpen(false); if (finLocked) openUpgrade('finance'); else api.newExpense(); }}>
                 {finLocked && <LockBadge className="tile-lock" />}
-                <span className="tile-ico"><Payments size={22} /></span><b>Chi phí</b><small>{finLocked ? 'Cần gói trả phí' : 'Lương, điện nước…'}</small>
+                <span className="tile-ico"><Payments size={22} /></span><b>Chi phí</b><small>{finLocked ? (SHOW ? 'Cần gói trả phí' : 'Chưa mở') : 'Lương, điện nước…'}</small>
               </button>
             )}
           </div>

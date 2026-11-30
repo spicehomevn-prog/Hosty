@@ -125,6 +125,7 @@ export function SessionProvider({ children }) {
       startDemo: () => setSession({ demo: true }),
       signup: async (form) => {
         const r = await api('/api/auth', { method: 'POST', body: { action: 'signup', ...form } });
+        if (r.pending) return r; // yêu cầu dùng thử chờ chủ hệ thống duyệt: chưa đăng nhập
         clearCaches();
         setSession({ token: r.token, user: r.user, workspaces: r.workspaces, ws: autoWs(r.user, r.workspaces) });
         return r;

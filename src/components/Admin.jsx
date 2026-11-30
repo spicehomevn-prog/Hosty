@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, KeyRound, Lock, Unlock, Trash2, Pencil, Loader2, Check, X, ShieldCheck, Sparkles, UserRound } from '../lib/icons.jsx';
+import { Plus, KeyRound, Lock, Unlock, Trash2, Pencil, Loader2, Check, X, ShieldCheck, Sparkles, UserRound, CheckCircle2 } from '../lib/icons.jsx';
 import { useSession } from '../lib/session.jsx';
 import { roleLabel, KINDS, kindOf } from '../lib/perm.js';
 
@@ -20,6 +20,49 @@ import { Sheet, toast } from './ui.jsx';
 import { CredentialsSheet } from './Credentials.jsx';
 import { TRIAL, PLANS, PAID, COMBOS, comboPrice, planId, planExpired, planDaysLeft, planEnds } from '../lib/plan.js';
 import { fmtVND } from '../lib/money.js';
+import { timeAgo } from '../lib/dates.js';
+import { PRIMARY_DOMAIN } from '../../site.config.js';
+
+const zaloOf = (phone) => `https://zalo.me/${String(phone || '').replace(/\D/g, '')}`;
+const prettyPhone = (p) => String(p || '').replace(/^(\d{4})(\d{3})(\d+)$/, '$1 $2 $3');
+
+/** Yêu cầu dùng thử chờ duyệt: Duyệt -> tạo cơ sở dùng thử (TRIAL.days ngày) + tài khoản bằng mật khẩu người dùng đã đặt */
+function TrialRequests({ list, act, busy, onApproved }) {
+  if (!list?.length) return null;
+  return (
+    <section className="admin-ws trial-req">
+      <div className="admin-ws-head"><div><b>Yêu cầu dùng thử ({list.length})</b><small>Duyệt để kích hoạt {TRIAL.days} ngày dùng thử</small></div></div>
+      {list.map((r) => (
+        <div key={r.id} className="req-row">
+          <div className="acc-main">
+            <b>{r.name}{r.wsName ? ` · ${r.wsName}` : ''}</b>
+            <small><a href={zaloOf(r.phone)} target="_blank" rel="noopener">Zalo {prettyPhone(r.phone)}</a> · gửi {timeAgo(r.at)}</small>
+          </div>
+          <div className="row gap8">
+            <button className="btn tiny primary" disabled={busy} onClick={async () => { const x = await act('approve-request', { id: r.id }); if (x) onApproved(x); }}><Check size={14} /> Duyệt</button>
+            <button className="btn tiny" disabled={busy} onClick={() => { if (confirm(`Từ chối yêu cầu của ${r.name} (${prettyPhone(r.phone)})? Yêu cầu sẽ bị xoá.`)) act('reject-request', { id: r.id }); }}><X size={14} /> Từ chối</button>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Vừa duyệt: nhắn Zalo báo người dùng (lời nhắn copy sẵn) */
+function ApprovedCard({ data, onClose }) {
+  if (!data) return null;
+  const msg = `Chào ${data.name}, tài khoản dùng thử Hostexa của bạn đã được kích hoạt (${TRIAL.days} ngày).\nĐăng nhập tại https://${PRIMARY_DOMAIN} bằng số điện thoại ${data.phone} và mật khẩu bạn đã đặt khi đăng ký.`;
+  return (
+    <div className="approved-card">
+      <span><CheckCircle2 size={18} /> Đã kích hoạt <b>{data.workspace?.name}</b> cho {data.name}</span>
+      <div className="row gap8">
+        <a className="btn tiny primary" href={zaloOf(data.phone)} target="_blank" rel="noopener" onClick={() => navigator.clipboard?.writeText(msg).catch(() => {})}>Nhắn Zalo báo kích hoạt</a>
+        <button className="btn tiny" onClick={onClose}>Đóng</button>
+      </div>
+      <small className="muted">Bấm nút: lời nhắn được copy sẵn, chỉ cần dán và gửi.</small>
+    </div>
+  );
+}
 
 const TONES = ['violet', 'yellow', 'pink', 'blue'];
 
@@ -121,6 +164,7 @@ export function AdminSheet({ onClose }) {
   const [memberName, setMemberName] = useState({});
   const [memberKind, setMemberKind] = useState({});
   const [renaming, setRenaming] = useState(null);
+  const [approved, setApproved] = useState(null);
 
   const load = useCallback(async () => {
     try { setData(await call('/api/admin')); setErr(''); } catch (e) { setErr(e.message); }
@@ -133,9 +177,9 @@ export function AdminSheet({ onClose }) {
       const r = await call('/api/admin', { method: 'POST', body: { action, ...body } });
       if (showCred && r.password) setCred({ account: r.account, password: r.password, workspaceName: ws?.name || r.workspace?.name });
       await load();
-      if (action.endsWith('-ws') || action === 'set-plan' || action === 'extend-trial') refresh();
+      if (action.endsWith('-ws') || action === 'set-plan' || action === 'extend-trial' || action === 'approve-request') refresh();
       setBusy(false);
-      return true;
+      return r || true;
     } catch (e) { toast(e.message); setBusy(false); return false; }
   };
 
@@ -145,6 +189,8 @@ export function AdminSheet({ onClose }) {
       {!data && !err && <div className="empty-card"><Loader2 className="spin" size={20} /><p>Đang tải…</p></div>}
       {data && (
         <div className="admin">
+          <ApprovedCard data={approved} onClose={() => setApproved(null)} />
+          <TrialRequests list={data.requests} act={act} busy={busy} onApproved={setApproved} />
           <form className="add-ws" onSubmit={async (e) => { e.preventDefault(); if (newWs.trim() && await act('create-ws', { name: newWs.trim() }, { cred: true })) setNewWs(''); }}>
             <input className="input" placeholder="Tên cơ sở mới" value={newWs} onChange={(e) => setNewWs(e.target.value)} aria-label="Tên cơ sở mới" />
             <button className="btn primary" type="submit" disabled={busy || !newWs.trim()}><Plus size={16} /> Tạo cơ sở</button>

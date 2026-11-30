@@ -99,9 +99,10 @@ export async function pushSubscribe(uid, ws, sub, ua) {
   await setIndex('push', uid, rec.subs.map((s) => s.ws));
   return rec.subs.length;
 }
-/** Xoá toàn bộ thiết bị nhận thông báo + tuỳ chọn của một tài khoản (khi xoá tài khoản) */
+/** Xoá toàn bộ thiết bị nhận thông báo, tuỳ chọn và hộp thông báo của một tài khoản (khi xoá tài khoản) */
 export async function purgeUserPush(uid) {
   await delJSON(pFile(uid));
+  await delJSON(iFile(uid)); // hộp thông báo (có thể chứa tên phòng / khách)
   await setIndex('push', uid, []);
 }
 export async function pushUnsubscribe(uid, endpoint) {

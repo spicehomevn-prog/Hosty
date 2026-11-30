@@ -1,9 +1,9 @@
 // Gói dịch vụ của cơ sở (dùng chung app + máy chủ).
-// 'trial' (tự đăng ký, 14 ngày) · 'basic' Cơ bản · 'advanced' Nâng cao · 'premium' Cao cấp · 'vip' (cơ sở riêng của chủ, đủ tính năng).
+// 'trial' (tự đăng ký, chủ hệ thống duyệt, 30 ngày) · 'basic' Cơ bản · 'advanced' Nâng cao · 'premium' Cao cấp · 'vip' (cơ sở riêng của chủ, đủ tính năng).
 // Cơ sở cũ chưa có gói hoặc gói 'pro' cũ = Cao cấp, không hạn (chủ hệ thống đổi sau).
 const INF = Infinity;
 export const PLANS = {
-  // dùng thử = đủ tính năng như gói Cơ bản (chỉ giới hạn 14 ngày)
+  // dùng thử = đủ tính năng như gói Cơ bản (chỉ giới hạn thời gian)
   trial: { id: 'trial', name: 'Dùng thử', price: 0, maxRooms: 5, maxLocations: 1, maxMembers: 2, features: ['finance', 'push', 'rates'] },
   basic: { id: 'basic', name: 'Cơ bản', price: 65000, maxRooms: 5, maxLocations: 1, maxMembers: 2, features: ['finance', 'push', 'rates'] },
   advanced: { id: 'advanced', name: 'Nâng cao', price: 129000, maxRooms: 15, maxLocations: INF, maxMembers: 5, features: ['finance', 'push', 'rates'] },
@@ -51,7 +51,7 @@ export const planDaysLeft = (ws, now = Date.now()) => { const e = planEnds(ws); 
 // tên cũ (dùng thử)
 export const trialExpired = (ws, now = Date.now()) => isTrial(ws) && planExpired(ws, now);
 export const trialDaysLeft = (ws, now = Date.now()) => (isTrial(ws) ? planDaysLeft(ws, now) : null);
-export const TRIAL = { days: 14, ...PLANS.trial };
+export const TRIAL = { days: 30, ...PLANS.trial };
 
 /** Đếm phòng / địa điểm của dữ liệu cơ sở */
 export const countRooms = (locations = []) => locations.reduce((n, l) => n + (l.rooms || []).length, 0);

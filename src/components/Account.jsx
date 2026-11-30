@@ -6,7 +6,7 @@ import { roleLabel, KINDS, kindOf, assignedLocations } from '../lib/perm.js';
 import { timeAgo } from '../lib/dates.js';
 import { Sheet, Field, toast } from './ui.jsx';
 import { AdminSheet, KindPick } from './Admin.jsx';
-import { openUpgrade } from './Upgrade.jsx';
+import { openUpgrade, SHOW } from './Upgrade.jsx';
 import { useMembers } from '../lib/members.js';
 import { Lock, Copy, Trash2, Plus } from '../lib/icons.jsx';
 
@@ -95,7 +95,7 @@ function PlanMembers() {
           <button className="btn tiny primary" onClick={add} disabled={busy}>{busy ? <Loader2 size={14} className="spin" /> : <Plus size={14} />} Thêm</button>
         </div>
       ) : (
-        <button className="btn tiny" onClick={() => openUpgrade('members')}><Lock size={14} /> Thêm nhân viên (nâng cấp gói)</button>
+        <button className="btn tiny" onClick={() => openUpgrade('members')}><Lock size={14} /> Thêm nhân viên ({SHOW ? 'nâng cấp gói' : 'liên hệ'})</button>
       )}
       {err && <p className="form-error">{err}</p>}
     </div>
@@ -111,7 +111,7 @@ function PlanPill({ plan }) {
   else if (plan.trial) text = `Dùng thử · còn ${plan.daysLeft} ngày`;
   else if (plan.vip) text = 'Tài khoản VIP · đủ tính năng';
   else text = `Gói ${plan.name}${end ? ` · dùng tới ${end}` : ''}${soon ? ` (còn ${plan.daysLeft} ngày)` : ''}`;
-  const cta = plan.vip ? '' : plan.trial ? 'Chọn gói' : plan.expired || soon ? 'Gia hạn' : 'Đổi gói';
+  const cta = plan.vip ? '' : !SHOW ? (plan.expired || soon ? 'Liên hệ gia hạn' : '') : plan.trial ? 'Chọn gói' : plan.expired || soon ? 'Gia hạn' : 'Đổi gói';
   return (
     <button className={`trial-pill ${plan.expired ? 'bad' : ''} ${!plan.trial && !plan.expired ? 'paid' : ''} ${soon && !plan.expired ? 'soon' : ''}`}
       onClick={() => !plan.vip && openUpgrade(null)} disabled={plan.vip}>
@@ -205,7 +205,7 @@ function DeleteAccount({ onClose }) {
           <li>Cơ sở <b>{wsName}</b>: địa điểm, phòng, lịch đặt phòng, thẻ dọn phòng, task</li>
           <li>Toàn bộ dữ liệu tài chính, bảng giá, chi phí</li>
           <li>{info.accounts > 1 ? `${info.accounts} tài khoản của cơ sở (gồm ${info.members} nhân viên / dọn phòng)` : 'Tài khoản của bạn'}, các thiết bị nhận thông báo</li>
-          <li>Gói dịch vụ còn lại không được hoàn lại</li>
+          {SHOW && <li>Gói dịch vụ còn lại không được hoàn lại</li>}
         </ul>
       )}
       {info && !whole && (
@@ -228,6 +228,10 @@ export function AccountCard() {
   const [pw, setPw] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [del, setDel] = useState(false);
+  // chủ hệ thống: số yêu cầu dùng thử đang chờ duyệt (hiện trên nút Quản lý tài khoản)
+  const [pending, setPending] = useState(0);
+  const loadPending = () => { if (s.role === 'owner') s.call('/api/admin').then((r) => setPending(r.requests?.length || 0)).catch(() => {}); };
+  useEffect(loadPending, [s.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (s.role === 'demo') {
     return (
@@ -267,13 +271,13 @@ export function AccountCard() {
         <button className="btn tiny" onClick={() => cloud.syncNow()} disabled={cloud.status === 'syncing'}><RefreshCw size={14} className={cloud.status === 'syncing' ? 'spin' : ''} /> Đồng bộ ngay</button>
         {s.workspaces.length > 1 && <button className="btn tiny" onClick={() => s.selectWs(null)}><ArrowLeftRight size={14} /> Đổi cơ sở</button>}
         {s.role !== 'owner' && <button className="btn tiny" onClick={() => setPw(true)}><KeyRound size={14} /> Đổi mật khẩu</button>}
-        {s.role === 'owner' && <button className="btn tiny" onClick={() => setAdmin(true)}><Users size={14} /> Quản lý tài khoản</button>}
+        {s.role === 'owner' && <button className="btn tiny" onClick={() => setAdmin(true)}><Users size={14} /> Quản lý tài khoản{pending > 0 && <span className="req-badge">{pending} chờ duyệt</span>}</button>}
         <button className="btn tiny danger" onClick={logout}><LogOut size={14} /> Đăng xuất</button>
       </div>
       {s.role !== 'owner' && <button type="button" className="link-btn delete-link" onClick={() => setDel(true)}><Trash2 size={13} /> Xoá tài khoản</button>}
       {del && <DeleteAccount onClose={() => setDel(false)} />}
       {pw && <ChangePassword onClose={() => setPw(false)} />}
-      {admin && <AdminSheet onClose={() => { setAdmin(false); s.refresh(); }} />}
+      {admin && <AdminSheet onClose={() => { setAdmin(false); s.refresh(); loadPending(); }} />}
     </div>
   );
 }

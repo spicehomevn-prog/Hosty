@@ -13,3 +13,7 @@ export const UPGRADE_ZALO = '0904955479';
 
 /** Số Zalo hỗ trợ khách (hướng dẫn, báo lỗi, đặt lại mật khẩu). Có thể ghi đè bằng env VITE_SUPPORT_ZALO lúc build. */
 export const SUPPORT_ZALO = '0904955479';
+
+/** Hiện các gói trả phí và giá cho người dùng. false = giai đoạn demo dùng thử: ẩn gói / giá, nút nâng cấp chỉ mở Zalo hỗ trợ.
+ * Màn quản lý của chủ hệ thống vẫn thấy gói. Có thể ghi đè bằng env VITE_SHOW_PLANS=1 lúc build. */
+export const SHOW_PLANS = false;

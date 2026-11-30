@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Building2, ArrowLeft, ArrowRight, Plus, Trash2, Link2, Clock, MapPin, CheckCircle2, AlertCircle, Loader2, CalendarPlus, History, Lock } from '../lib/icons.jsx';
 import { useStore, uid, PLATFORMS, LOCATION_EMOJI, platformColor, loadLegacy } from '../lib/store.jsx';
 import { Stepper, Field } from './ui.jsx';
-import { openUpgrade } from './Upgrade.jsx';
+import { openUpgrade, SHOW } from './Upgrade.jsx';
 import { useSession } from '../lib/session.jsx';
 import { LogoMark } from './Logo.jsx';
 
@@ -13,7 +13,7 @@ const newLocation = (i) => ({ id: uid(), name: '', address: '', emoji: LOCATION_
 function TrialLimit({ text, feature }) {
   return (
     <button type="button" className="trial-limit" onClick={() => openUpgrade(feature)}>
-      <Lock size={14} /> {text} · <b>Nâng cấp gói để thêm</b>
+      <Lock size={14} /> {text} · <b>{SHOW ? 'Nâng cấp gói để thêm' : 'Liên hệ để thêm'}</b>
     </button>
   );
 }
@@ -144,7 +144,7 @@ export default function Onboarding({ editing, onDone, onCancel, initialName = ''
           <h2>Bạn có bao nhiêu địa điểm?</h2>
           <p className="muted">Mỗi địa điểm là một toà nhà / chi nhánh có địa chỉ riêng.</p>
           <div className="big-stepper"><Stepper value={locations.length} onChange={setCount} min={1} max={20} /></div>
-          {Number.isFinite(lim.maxLocations) && <TrialLimit text={`Gói ${plan.name}: tối đa ${lim.maxLocations} địa điểm`} feature="locations" />}
+          {Number.isFinite(lim.maxLocations) && <TrialLimit text={`${SHOW ? `Gói ${plan.name}` : 'Dùng thử'}: tối đa ${lim.maxLocations} địa điểm`} feature="locations" />}
           <div className="loc-preview">
             {locations.map((l, i) => <span key={l.id} className="loc-pill"><MapPin size={14} />{l.name || `Địa điểm ${i + 1}`}</span>)}
           </div>
@@ -156,7 +156,7 @@ export default function Onboarding({ editing, onDone, onCancel, initialName = ''
           <span className="eyebrow">Câu hỏi 3</span>
           <h2>Địa chỉ & phòng của từng địa điểm</h2>
           <p className="muted">Nhập địa chỉ, số phòng và đặt tên cho từng phòng.</p>
-          {Number.isFinite(lim.maxRooms) && <TrialLimit text={`Gói ${plan.name}: ${roomTotal}/${lim.maxRooms} phòng`} feature="rooms" />}
+          {Number.isFinite(lim.maxRooms) && <TrialLimit text={`${SHOW ? `Gói ${plan.name}` : 'Dùng thử'}: ${roomTotal}/${lim.maxRooms} phòng`} feature="rooms" />}
           {locations.map((loc, i) => (
             <div key={loc.id} className={`setup-card tone-${['violet', 'yellow', 'pink', 'blue'][i % 4]}`}>
               <div className="setup-card-head">

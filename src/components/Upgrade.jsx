@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Lock, Revenue, Bell, Pricing, CheckCircle2 } from '../lib/icons.jsx';
 import { PRO_FEATURES, PLANS, PAID, COMBOS, comboPrice } from '../lib/plan.js';
-import { UPGRADE_ZALO } from '../../site.config.js';
+import { UPGRADE_ZALO, SHOW_PLANS } from '../../site.config.js';
 import { useSession } from '../lib/session.jsx';
 import { fmtVND } from '../lib/money.js';
 import { Sheet } from './ui.jsx';
 
 const ZALO = (import.meta.env?.VITE_UPGRADE_ZALO || UPGRADE_ZALO || '').replace(/\D/g, '');
+/** Hiện gói trả phí / giá cho người dùng (giai đoạn demo dùng thử: ẩn) */
+export const SHOW = SHOW_PLANS || import.meta.env?.VITE_SHOW_PLANS === '1';
 
 /** Mở hộp "Nâng cấp / gia hạn gói" từ bất cứ đâu */
 export const openUpgrade = (feature) => window.dispatchEvent(new CustomEvent('app-upgrade', { detail: feature || null }));
@@ -37,6 +39,7 @@ export function UpgradeHost() {
     return () => window.removeEventListener('app-upgrade', on);
   }, [plan?.id]);
   if (feature === undefined) return null;
+  if (!SHOW) return <ContactSheet feature={feature} workspace={workspace} plan={plan} onClose={() => setFeature(undefined)} />;
   const renew = pick === plan?.id;
   const price = comboPrice(pick, months);
   const msg = `Xin chào, tôi muốn ${renew ? 'gia hạn' : 'đăng ký'} Hostexa gói ${PLANS[pick].name} ${months} tháng (${fmtVND(price)}) cho cơ sở "${workspace?.name || ''}".`;
@@ -96,8 +99,37 @@ export function UpgradeHost() {
   );
 }
 
+/**
+ * Giai đoạn demo dùng thử (không hiện gói / giá): chỉ báo giới hạn hiện tại và mở Zalo hỗ trợ
+ * (gia hạn dùng thử, cần thêm phòng / địa điểm / nhân viên, hoặc tính năng chưa mở).
+ */
+function ContactSheet({ feature, workspace, plan, onClose }) {
+  const need = feature === 'ota' ? `${PRO_FEATURES.ota} chưa mở trong giai đoạn dùng thử`
+    : ['rooms', 'locations', 'members'].includes(feature) ? `${PRO_FEATURES[feature]}: đã đạt giới hạn dùng thử`
+      : PRO_FEATURES[feature] ? `${PRO_FEATURES[feature]}` : plan?.expired ? 'Gia hạn dùng thử' : 'Hostexa đang trong giai đoạn dùng thử';
+  const status = plan?.expired ? 'Thời gian dùng thử đã hết – dữ liệu đang ở chế độ chỉ xem.'
+    : plan?.trial ? `Bạn đang dùng thử miễn phí, còn ${plan.daysLeft} ngày.` : '';
+  const msg = `Xin chào, tôi cần hỗ trợ Hostexa${plan?.expired ? ' (gia hạn dùng thử)' : ''}${PRO_FEATURES[feature] ? ` – ${PRO_FEATURES[feature].toLowerCase()}` : ''} cho cơ sở "${workspace?.name || ''}".`;
+  return (
+    <Sheet open onClose={onClose} title="Hostexa dùng thử"
+      footer={ZALO
+        ? <a className="btn primary block" href={`https://zalo.me/${ZALO}`} target="_blank" rel="noopener" onClick={() => navigator.clipboard?.writeText(msg).catch(() => {})}>Nhắn Zalo hỗ trợ</a>
+        : <button className="btn primary block" onClick={onClose}>Đã hiểu</button>}>
+      <div className="pro-head">
+        <span className="pro-lock"><Lock size={26} /></span>
+        <b>{need}</b>
+        {status && <p>{status}</p>}
+      </div>
+      {plan?.limits && (
+        <p className="tiny muted">Giới hạn dùng thử: {lim(plan.limits.maxRooms, 'phòng')} · {lim(plan.limits.maxLocations, 'địa điểm')} · {lim(plan.limits.maxMembers, 'nhân viên')}.</p>
+      )}
+      <p className="tiny muted">Hostexa đang cho dùng thử miễn phí, chưa bán gói trả phí. Cần gia hạn, thêm phòng hoặc góp ý, hãy nhắn Zalo hỗ trợ{ZALO ? ' – lời nhắn đã được copy sẵn, chỉ cần dán và gửi' : ''}.</p>
+    </Sheet>
+  );
+}
+
 /** Biểu tượng khoá nhỏ (góc ô / cạnh nút) */
-export const LockBadge = ({ className = '' }) => <span className={`lock-badge ${className}`} aria-label="Cần gói trả phí"><Lock size={12} /></span>;
+export const LockBadge = ({ className = '' }) => <span className={`lock-badge ${className}`} aria-label={SHOW ? 'Cần gói trả phí' : 'Chưa mở'}><Lock size={12} /></span>;
 
 /** Dòng bị khoá: bấm vào mở hộp nâng cấp */
 export function LockedRow({ feature, title, sub }) {
@@ -105,7 +137,7 @@ export function LockedRow({ feature, title, sub }) {
     <button type="button" className="locked-row" onClick={() => openUpgrade(feature)}>
       <span className="pro-lock sm"><Lock size={16} /></span>
       <span><b>{title}</b>{sub && <small>{sub}</small>}</span>
-      <span className="pro-pill">Trả phí</span>
+      <span className="pro-pill">{SHOW ? 'Trả phí' : 'Liên hệ'}</span>
     </button>
   );
 }

@@ -1,5 +1,5 @@
 // Quản lý cơ sở & tài khoản — chỉ chủ hệ thống (owner)
-// GET  /api/admin                         -> { workspaces, accounts }
+// GET  /api/admin                         -> { workspaces, accounts, requests (yêu cầu dùng thử chờ duyệt) }
 // POST /api/admin { action, ... }         (xem các case bên dưới)
 import { route, send, readBody, HttpError } from './_http.js';
 import { updateJSON, delJSON } from './_store.js';
@@ -9,6 +9,7 @@ import {
 } from './_auth.js';
 import { createAccount, createWorkspace, RESERVED } from './_accounts.js';
 import { cleanLocations } from './_scope.js';
+import { loadRequests, publicRequest, approveRequest, rejectRequest } from './_trials.js';
 import { TRIAL, PLANS, PAID, COMBOS, comboPrice } from '../src/lib/plan.js';
 
 /** Cộng n tháng (theo lịch, giờ VN) vào mốc ms */
@@ -26,13 +27,16 @@ export default route(async (req, res) => {
   requireOwner(user);
 
   if (req.method === 'GET') {
-    const [{ workspaces }, { accounts }] = await Promise.all([loadWorkspaces({ fresh: true }), loadAccounts({ fresh: true })]);
-    return send(res, 200, { workspaces, accounts: accounts.map(publicAccount) });
+    const [{ workspaces }, { accounts }, requests] = await Promise.all([loadWorkspaces({ fresh: true }), loadAccounts({ fresh: true }), loadRequests()]);
+    return send(res, 200, { workspaces, accounts: accounts.map(publicAccount), requests: requests.map(publicRequest) });
   }
   if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); throw new HttpError(405, 'Method not allowed'); }
 
   const b = await readBody(req);
   switch (b.action) {
+    // yêu cầu dùng thử: duyệt -> tạo cơ sở dùng thử + tài khoản (mật khẩu người dùng tự đặt); từ chối -> xoá yêu cầu
+    case 'approve-request': return send(res, 200, await approveRequest(String(b.id || '')));
+    case 'reject-request': return send(res, 200, await rejectRequest(String(b.id || '')));
     case 'create-ws': {
       const name = String(b.name || '').trim();
       if (!name) throw new HttpError(400, 'Vui lòng nhập tên cơ sở');
