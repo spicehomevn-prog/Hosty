@@ -120,48 +120,68 @@ export const publicAccount = (a) => ({
 
 const OWNER_USER = (o) => ({ id: 'owner', username: o.username, name: 'Chủ hệ thống', role: 'owner', ws: null });
 
-/** Đăng nhập: trả về { token, user } hoặc ném lỗi 401 */
-/* ---------- Chống dò mật khẩu: sai 5 lần trong 15 phút -> khoá tên đăng nhập đó 15 phút ---------- */
+/* ---------- Chống dò mật khẩu ----------
+ * - Mỗi tên đăng nhập: sai 5 lần trong 15 phút -> khoá 15 phút.
+ *   Riêng Chủ hệ thống: khoá theo tên đăng nhập + IP, để người lạ dò không làm Chủ hệ thống bị khoá.
+ * - Mỗi IP: sai 30 lần trong 1 giờ (trên mọi tài khoản) -> chặn IP đó tới hết giờ (chống dò rải trên nhiều SĐT).
+ * Khoá lưu dạng băm (không lưu tên đăng nhập / IP thật). */
 const FAILS = 'security/login-fails.json';
 const LOCK_AFTER = 5;
 const LOCK_MS = 15 * 60 * 1000;
-const failKey = (u) => createHash('sha256').update(`login:${secret()}:${u}`).digest('hex').slice(0, 20);
-async function failState(u) {
+const IP_LIMIT = 30;
+const IP_WINDOW = 60 * 60 * 1000;
+const h20 = (s) => createHash('sha256').update(`login:${secret()}:${s}`).digest('hex').slice(0, 20);
+const isOwnerName = (u) => { const o = owner(); return !!o && safeEqual(u, o.username); };
+const failKey = (u, ip) => h20(isOwnerName(u) ? `${u}|${ip || ''}` : u);
+const ipKey = (ip) => `ip:${h20(`ip|${ip}`)}`;
+async function failState(u, ip) {
   const d = (await getJSON(FAILS, { etag: false }).catch(() => null))?.data || {};
-  return d[failKey(u)] || null;
+  const now = Date.now();
+  const byIp = ip ? d[ipKey(ip)] : null;
+  if (byIp && now - byIp.from < IP_WINDOW && byIp.n >= IP_LIMIT) return { until: byIp.from + IP_WINDOW, ip: true };
+  return d[failKey(u, ip)] || null;
 }
-async function noteFail(u) {
-  const k = failKey(u);
+async function noteFail(u, ip) {
+  const k = failKey(u, ip);
   await updateJSON(FAILS, (d) => {
     const now = Date.now();
-    const out = Object.fromEntries(Object.entries(d || {}).filter(([, e]) => now - e.at < 864e5)); // dọn mục cũ hơn 1 ngày
+    const out = Object.fromEntries(Object.entries(d || {}).filter(([, e]) => now - (e.at || e.from || 0) < 864e5)); // dọn mục cũ hơn 1 ngày
     const e = out[k] && now - out[k].at < LOCK_MS ? { ...out[k] } : { n: 0 };
     e.n += 1; e.at = now;
     if (e.n >= LOCK_AFTER) e.until = now + LOCK_MS;
     out[k] = e;
+    if (ip) {
+      const ik = ipKey(ip);
+      const x = out[ik] && now - out[ik].from < IP_WINDOW ? { ...out[ik] } : { n: 0, from: now };
+      x.n += 1; x.at = now;
+      out[ik] = x;
+    }
     return out;
   }, {}).catch(() => {});
 }
-async function clearFail(u) {
-  const k = failKey(u);
+async function clearFail(u, ip) {
+  const k = failKey(u, ip);
   await updateJSON(FAILS, (d) => { const out = { ...(d || {}) }; delete out[k]; return out; }, {}).catch(() => {});
 }
+const TOKEN_DAYS_OWNER = 7; // phiên Chủ hệ thống ngắn hơn (thấy dữ liệu mọi cơ sở)
 
-/** Đăng nhập: trả về { token, user } hoặc ném lỗi 401 / 429 */
-export async function login(username, password) {
+/** Đăng nhập: trả về { token, user } hoặc ném lỗi 401 / 429. ip: địa chỉ người gọi (để khoá theo IP) */
+export async function login(username, password, { ip = '' } = {}) {
   secret();
-  // đăng nhập bằng SĐT (tài khoản dùng thử): chấp nhận +84 / dấu cách
+  // đăng nhập bằng SĐT (tài khoản Miễn phí): chấp nhận +84 / dấu cách
   const u = normPhone(username) || String(username || '').trim().toLowerCase();
-  const fs = await failState(u);
+  const fs = await failState(u, ip);
   if (fs?.until && fs.until > Date.now()) {
-    throw new HttpError(429, `Đăng nhập sai quá nhiều lần. Thử lại sau ${Math.ceil((fs.until - Date.now()) / 60000)} phút hoặc liên hệ quản trị viên.`);
+    throw new HttpError(429, fs.ip
+      ? `Có quá nhiều lần đăng nhập sai từ mạng này. Thử lại sau ${Math.ceil((fs.until - Date.now()) / 60000)} phút.`
+      : `Đăng nhập sai quá nhiều lần. Thử lại sau ${Math.ceil((fs.until - Date.now()) / 60000)} phút hoặc liên hệ quản trị viên.`);
   }
-  const bad = async () => { await noteFail(u); return fail(); };
+  const bad = async () => { await noteFail(u, ip); return fail(); };
   const o = owner();
   if (o && safeEqual(u, o.username)) {
     if (!safeEqual(password, o.password)) throw await bad();
-    if (fs) await clearFail(u);
-    return { token: sign({ uid: 'owner', tv: o.tv, exp: Date.now() + TOKEN_DAYS * 864e5 }), user: OWNER_USER(o) };
+    if (fs) await clearFail(u, ip);
+    return { token: sign({ uid: 'owner', tv: o.tv, exp: Date.now() + TOKEN_DAYS_OWNER * 864e5 }), user: OWNER_USER(o) };
   }
   const { accounts } = await loadAccounts({ fresh: true });
   if (!o && accounts.length === 0) {
@@ -170,7 +190,7 @@ export async function login(username, password) {
   const acc = accounts.find((a) => a.username === u);
   if (!acc || !(await checkPassword(String(password || ''), acc.salt, acc.passHash))) throw await bad();
   if (acc.disabled) throw new HttpError(403, 'Tài khoản đã bị khoá. Liên hệ quản trị viên.');
-  if (fs) await clearFail(u);
+  if (fs) await clearFail(u, ip);
   return { token: sign({ uid: acc.id, tv: acc.tokenVersion || 0, exp: Date.now() + TOKEN_DAYS * 864e5 }), user: publicAccount(acc) };
 }
 async function fail() {

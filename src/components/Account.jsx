@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { passwordProblem, MIN_PASSWORD } from '../lib/password.js';
 import { Cloud, CloudOff, RefreshCw, AlertTriangle, LogOut, KeyRound, ArrowLeftRight, Users, Loader2, CheckCircle2, Download } from '../lib/icons.jsx';
 import { useSession } from '../lib/session.jsx';
 import { useStore } from '../lib/store.jsx';
@@ -147,7 +148,7 @@ function ChangePassword({ onClose }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const save = async () => {
-    if (f.newPassword.length < 6) return setErr('Mật khẩu mới cần ít nhất 6 ký tự');
+    { const why = passwordProblem(f.newPassword); if (why) return setErr(why.replace('Mật khẩu', 'Mật khẩu mới')); }
     if (f.newPassword !== f.again) return setErr('Nhập lại mật khẩu mới chưa khớp');
     setBusy(true); setErr('');
     try {
@@ -163,7 +164,7 @@ function ChangePassword({ onClose }) {
     <Sheet open onClose={onClose} title="Đổi mật khẩu"
       footer={<button className="btn primary block" onClick={save} disabled={busy}>{busy && <Loader2 size={16} className="spin" />} Lưu mật khẩu</button>}>
       <Field label="Mật khẩu hiện tại"><input className="input" type="password" autoComplete="current-password" value={f.oldPassword} onChange={set('oldPassword')} /></Field>
-      <Field label="Mật khẩu mới" hint="Ít nhất 6 ký tự"><input className="input" type="password" autoComplete="new-password" value={f.newPassword} onChange={set('newPassword')} /></Field>
+      <Field label="Mật khẩu mới" hint={`Ít nhất ${MIN_PASSWORD} ký tự`}><input className="input" type="password" autoComplete="new-password" value={f.newPassword} onChange={set('newPassword')} /></Field>
       <Field label="Nhập lại mật khẩu mới"><input className="input" type="password" autoComplete="new-password" value={f.again} onChange={set('again')} /></Field>
       {err && <p className="form-error">{err}</p>}
       <p className="tiny muted">Đổi mật khẩu sẽ đăng xuất tài khoản này trên các máy khác.</p>

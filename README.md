@@ -38,8 +38,9 @@ Web app (React + Vite) chạy trên Vercel. Đồng bộ lịch từ Airbnb, Boo
 
    | Tên biến | Giá trị |
    |---|---|
-   | `HOSTY_OWNER_USERNAME` | tên đăng nhập của chủ hệ thống, vd. `chu` |
-   | `HOSTY_OWNER_PASSWORD` | mật khẩu mạnh của chủ hệ thống |
+   | `HOSTY_OWNER_USERNAME` | tên đăng nhập của chủ hệ thống – nên khó đoán, không dùng tên thật / SĐT |
+   | `HOSTY_OWNER_PASSWORD` | mật khẩu mạnh của chủ hệ thống (≥ 16 ký tự ngẫu nhiên). Đổi biến này + Redeploy = đăng xuất mọi phiên chủ hệ thống |
+   | `HOSTY_BLOB_ACCESS` | (khuyên dùng) `private` – chỉ dùng Blob private, không bao giờ lưu dữ liệu ở chế độ public |
    | `AUTH_SECRET` | chuỗi ngẫu nhiên dài ≥ 32 ký tự (dùng để ký phiên đăng nhập) |
    | `APIFY_TOKEN` | API token của Apify (Apify Console → Settings → API & Integrations) – để lấy giá Airbnb / Booking.com / Agoda theo ngày. Không có thì bỏ qua tính năng này |
    | `CRON_SECRET` | chuỗi ngẫu nhiên dài ≥ 16 ký tự – để Vercel Cron tự cập nhật giá Airbnb ngày 1 hằng tháng, và để dịch vụ hẹn giờ gọi gửi thông báo nhắc task |

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { passwordProblem, MIN_PASSWORD } from '../lib/password.js';
 import { CalendarPlus, Sparkles, CheckCircle2, LogIn, Eye, EyeOff, Loader2, User, Lock, Building2, Bell } from '../lib/icons.jsx';
 import { TRIAL, normPhone } from '../lib/plan.js';
 import { SupportLink, openSupport, SUPPORT } from './Support.jsx';
@@ -28,7 +29,7 @@ function Signup({ onBack, onSent }) {
     e.preventDefault();
     if (!f.name.trim()) return setErr('Nhập họ tên của bạn');
     if (!normPhone(f.phone)) return setErr('Số điện thoại chưa đúng (10 số, vd 0912 345 678)');
-    if (f.password.length < 6) return setErr('Mật khẩu cần ít nhất 6 ký tự');
+    { const why = passwordProblem(f.password); if (why) return setErr(why); }
     if (f.password !== f.again) return setErr('Nhập lại mật khẩu chưa khớp');
     if (!agree) return setErr('Vui lòng tích đồng ý Điều khoản sử dụng và Chính sách bảo mật');
     setBusy(true); setErr('');
@@ -56,7 +57,7 @@ function Signup({ onBack, onSent }) {
       <label className="field">
         <span className="field-label">Mật khẩu</span>
         <span className="input-ico pw"><Lock size={16} />
-          <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" placeholder="Ít nhất 6 ký tự" value={f.password} onChange={set('password')} />
+          <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" placeholder={`Ít nhất ${MIN_PASSWORD} ký tự`} value={f.password} onChange={set('password')} />
           <button type="button" className="pw-toggle" onClick={() => setShow(!show)} aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}>{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>
         </span>
       </label>

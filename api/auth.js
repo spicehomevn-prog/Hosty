@@ -14,6 +14,7 @@ import {
 import { createAccount, createWorkspace } from './_accounts.js';
 import { cleanLocations } from './_scope.js';
 import { isTrial, planExpired, planOf, normPhone } from '../src/lib/plan.js';
+import { passwordProblem } from '../src/lib/password.js';
 import { POLICY_VERSION } from '../src/lib/legal.js';
 import { deleteAccount } from './_delete.js';
 import { addRequest, loadRequests } from './_trials.js';
@@ -33,7 +34,7 @@ async function signup(req, b) {
   const password = String(b.password || '');
   if (!name) throw new HttpError(400, 'Vui lòng nhập họ tên');
   if (!phone) throw new HttpError(400, 'Số điện thoại không hợp lệ');
-  if (password.length < 6) throw new HttpError(400, 'Mật khẩu cần ít nhất 6 ký tự');
+  { const why = passwordProblem(password); if (why) throw new HttpError(400, why); }
   // đồng ý Điều khoản + Chính sách bảo mật: bắt buộc, không tích sẵn (Luật 91/2025 Điều 9, NĐ 356/2025 Điều 6)
   if (b.consent !== true) throw new HttpError(400, 'Vui lòng đọc và đồng ý Điều khoản sử dụng và Chính sách bảo mật để tạo tài khoản');
   if (b.policyVersion !== POLICY_VERSION) throw new HttpError(409, 'Điều khoản vừa được cập nhật. Vui lòng tải lại trang rồi đăng ký lại.');
@@ -57,8 +58,8 @@ async function signup(req, b) {
 }
 
 /** Đăng nhập: SĐT đang chờ duyệt dùng thử (đúng mật khẩu) -> báo đang chờ thay vì "sai mật khẩu" */
-async function loginOrPending(username, password) {
-  try { return await login(username, password); } catch (e) {
+async function loginOrPending(username, password, ip) {
+  try { return await login(username, password, { ip }); } catch (e) {
     if (e.status !== 401) throw e;
     const phone = normPhone(username);
     const r = phone && (await loadRequests()).find((x) => x.phone === phone);
@@ -110,8 +111,10 @@ export default route(async (req, res) => {
       const ws = q.get('ws');
       if (!canAccess(user, ws)) throw new HttpError(403, 'Không có quyền với cơ sở này');
       const { accounts } = await loadAccounts();
+      // nhân viên / dọn phòng: chỉ tên + vai trò (không nhận tên đăng nhập của đồng nghiệp)
+      const full = user.role === 'owner' || user.role === 'admin';
       const members = accounts.filter((a) => a.ws === ws && !a.disabled)
-        .map((a) => ({ id: a.id, name: a.name, username: a.username, role: a.role, kind: a.kind === 'staff' ? 'staff' : 'cleaner', locations: Array.isArray(a.locations) ? a.locations : [] }));
+        .map((a) => ({ id: a.id, name: a.name, ...(full ? { username: a.username } : {}), role: a.role, kind: a.kind === 'staff' ? 'staff' : 'cleaner', locations: Array.isArray(a.locations) ? a.locations : [] }));
       return send(res, 200, { members });
     }
     // đọc bản mới nhất: gói của cơ sở vừa được chủ hệ thống đổi phải hiện ngay (1 thao tác Blob mỗi lần mở app)
@@ -123,7 +126,7 @@ export default route(async (req, res) => {
     if (body.action === 'signup') return send(res, 200, await signup(req, body));
     if (body.action === 'add-member' || body.action === 'remove-member' || body.action === 'set-kind' || body.action === 'set-locations') return send(res, 200, await planAdmin(req, body));
     if (body.action === 'login') {
-      const { token, user } = await loginOrPending(body.username, body.password);
+      const { token, user } = await loginOrPending(body.username, body.password, ipOf(req));
       return send(res, 200, { token, user, workspaces: await workspacesFor(user, { fresh: true }) });
     }
     if (body.action === 'delete-account') {
@@ -131,7 +134,7 @@ export default route(async (req, res) => {
       if (user.role === 'owner') throw new HttpError(400, 'Tài khoản chủ hệ thống khai báo trong biến môi trường, không xoá ở đây');
       // xác nhận bằng mật khẩu (dùng lại login: có khoá khi sai nhiều lần)
       if (!body.dry) {
-        try { await login(user.username, String(body.password || '')); } catch (e) {
+        try { await login(user.username, String(body.password || ''), { ip: ipOf(req) }); } catch (e) {
           if (e.status === 401) throw new HttpError(400, 'Mật khẩu không đúng'); // không dùng 401: app sẽ tự đăng xuất
           throw e;
         }
@@ -142,11 +145,11 @@ export default route(async (req, res) => {
       const user = await requireUser(req);
       if (user.role === 'owner') throw new HttpError(400, 'Mật khẩu chủ hệ thống đổi trong biến môi trường HOSTY_OWNER_PASSWORD trên Vercel');
       const np = String(body.newPassword || '');
-      if (np.length < 6) throw new HttpError(400, 'Mật khẩu mới cần ít nhất 6 ký tự');
-      const { accounts } = await loadAccounts({ fresh: true });
-      const acc = accounts.find((a) => a.id === user.id);
-      if (!acc || !(await checkPassword(String(body.oldPassword || ''), acc.salt, acc.passHash))) {
-        throw new HttpError(400, 'Mật khẩu hiện tại không đúng');
+      { const why = passwordProblem(np); if (why) throw new HttpError(400, why.replace('Mật khẩu', 'Mật khẩu mới')); }
+      // kiểm mật khẩu hiện tại bằng login: dùng chung bộ khoá khi nhập sai nhiều lần
+      try { await login(user.username, String(body.oldPassword || ''), { ip: ipOf(req) }); } catch (e) {
+        if (e.status === 401) throw new HttpError(400, 'Mật khẩu hiện tại không đúng'); // không dùng 401: app sẽ tự đăng xuất
+        throw e;
       }
       const h = await hashPassword(np);
       await updateJSON(ACCOUNTS, (d) => {
@@ -154,7 +157,7 @@ export default route(async (req, res) => {
         if (a) { Object.assign(a, h); a.tokenVersion = (a.tokenVersion || 0) + 1; }
         return d;
       }, { accounts: [] });
-      const { token } = await login(user.username, np);
+      const { token } = await login(user.username, np, { ip: ipOf(req) });
       return send(res, 200, { token });
     }
     throw new HttpError(400, 'Thao tác không hợp lệ');

@@ -8,11 +8,15 @@ const FIN_PREFIX = 'hosty:fin:';
 function loadSession() {
   try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; }
 }
+// Chủ hệ thống: không lưu SĐT liên hệ / lịch sử thanh toán của các cơ sở trên máy (tải lại từ máy chủ khi mở app)
+const forDisk = (s) => (s?.user?.role === 'owner' && Array.isArray(s.workspaces)
+  ? { ...s, workspaces: s.workspaces.map(({ contact, payments, ...w }) => w) } // eslint-disable-line no-unused-vars
+  : s);
 function saveSession(s) {
-  try { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); } catch {
+  try { if (s) localStorage.setItem(KEY, JSON.stringify(forDisk(s))); else localStorage.removeItem(KEY); } catch {
     // bộ nhớ trình duyệt đầy (thường do bản lưu tạm dữ liệu các cơ sở) -> bỏ bản lưu tạm rồi ghi lại,
     // để phiên đăng nhập không bị kẹt ở token cũ đã hết hạn
-    try { clearCaches(); if (s) localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* noop */ }
+    try { clearCaches(); if (s) localStorage.setItem(KEY, JSON.stringify(forDisk(s))); } catch { /* noop */ }
   }
 }
 function clearCaches() {
