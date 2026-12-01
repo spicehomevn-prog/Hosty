@@ -5,7 +5,7 @@
 // Lưu ý: ngày sàn x chặn theo chính link này ("Airbnb (Not available)") KHÔNG được coi là của sàn x, nếu không sẽ tự mở chặn.
 import { customRrule } from '../src/lib/tasks.js';
 import { createHash } from 'node:crypto';
-import { getJSON } from './_store.js';
+import { getJSON, updateJSON } from './_store.js';
 import { verifyFeed, wsFile } from './_auth.js';
 import { eventsOf } from './_feeds.js';
 import { isBlockEvent } from '../src/lib/ical.js';
@@ -14,6 +14,24 @@ import { GENERIC } from '../src/lib/derive.js';
 const CRLF = '\r\n';
 const ymd = (k) => k.replace(/-/g, '');
 const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+
+/*
+ * Chống "vòng lặp chặn lịch" khi huỷ phòng:
+ * sàn A đọc link Hostexa rồi tự ghi ngày chặn đó vào iCal của A ("Airbnb (Not available)"). Nếu Hostexa lại chuyển
+ * ngày chặn ấy sang sàn B, B cũng ghi lại, và hai sàn giữ ngày chặn cho nhau mãi sau khi khách huỷ.
+ * -> Ghi nhớ khoảng ngày Hostexa đang gửi cho từng sàn (lần sàn đó đọc link gần nhất). Ngày chặn chung chung (không phải
+ *    đặt phòng thật) nằm trọn trong khoảng đó = bản chép lại của Hostexa: không chuyển tiếp, và nhớ theo UID để khi
+ *    nguồn gốc bị huỷ vẫn nhận ra. Đặt phòng thật (có tên / "Reserved"…) không bao giờ bị bỏ.
+ * feedecho/<cơ sở>.json = { [phòng]: { sent: { [id lịch | '*']: { at, r: ['YYYY-MM-DD|YYYY-MM-DD'] } }, echo: { [id lịch]: { [uid]: ngày kết thúc } } } }
+ */
+export const echoFile = (ws) => `feedecho/${ws}.json`;
+const nextDay = (k) => { const d = new Date(`${k}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+/** Mọi ngày trong [s, e) đều nằm trong ít nhất một khoảng [a, b) */
+function covered(ranges, s, e) {
+  if (!ranges.length || !s || !e || e <= s) return false;
+  for (let d = s; d < e; d = nextDay(d)) if (!ranges.some(([a, b]) => a <= d && d < b)) return false;
+  return true;
+}
 
 function sendText(res, status, text, extra = {}) {
   res.statusCode = status;
@@ -81,6 +99,32 @@ function sendTaskReminder(res, d) {
   });
 }
 
+/** Lưu khoảng ngày vừa gửi cho sàn nhận link + bản chép mới thấy (chỉ ghi khi có thay đổi) */
+async function rememberEcho(p, ranges, newEcho, cutoff, mem) {
+  const key = p.x || '*';
+  const sent = [...ranges.keys()].sort();
+  // phần lớn lần sàn đọc link không có gì mới -> không tốn thao tác ghi
+  const stale = Object.values(mem.echo || {}).some((m) => Object.values(m).some((end) => end < cutoff));
+  if ((mem.sent?.[key]?.r || []).join(',') === sent.join(',') && !Object.keys(newEcho).length && !stale) return;
+  await updateJSON(echoFile(p.w), (d) => {
+    const all = { ...(d || {}) };
+    const room = { sent: { ...(all[p.r]?.sent || {}) }, echo: { ...(all[p.r]?.echo || {}) } };
+    if ((room.sent[key]?.r || []).join(',') !== sent.join(',')) room.sent[key] = { at: Date.now(), r: sent };
+    for (const [cal, m] of Object.entries(newEcho)) {
+      const cur = { ...(room.echo[cal] || {}) };
+      for (const [uid, end] of Object.entries(m)) if (!cur[uid]) cur[uid] = end;
+      room.echo[cal] = cur;
+    }
+    // dọn bản chép đã qua
+    for (const cal of Object.keys(room.echo)) {
+      const kept = Object.fromEntries(Object.entries(room.echo[cal]).filter(([, end]) => end >= cutoff));
+      room.echo[cal] = kept;
+    }
+    all[p.r] = room;
+    return all;
+  }, {});
+}
+
 export default async function handler(req, res) {
   try {
     const u = new URL(req.url, 'http://localhost');
@@ -104,6 +148,19 @@ export default async function handler(req, res) {
     };
     const own = new Set((lists.find((l) => l.cal.id === p.x)?.events || []).filter((e) => isReal(p.x, e)).map((e) => `${e.start}|${e.end}`));
 
+    // bản chép lại ngày chặn của Hostexa trên các sàn khác (xem chú thích echoFile)
+    const memo = (await getJSON(echoFile(p.w), { etag: false }).catch(() => null))?.data || {};
+    const mem = memo[p.r] || {};
+    const sentTo = (calId) => [...(mem.sent?.[calId]?.r || []), ...(mem.sent?.['*']?.r || [])].map((k) => k.split('|'));
+    const newEcho = {};
+    const isEcho = (calId, e) => {
+      if (isReal(calId, e)) return false;
+      const k = e.uid || `${e.start}|${e.end}`;
+      if (mem.echo?.[calId]?.[k]) return true;
+      if (covered(sentTo(calId), e.start, e.end)) { (newEcho[calId] ||= {})[k] = e.end; return true; }
+      return false;
+    };
+
     const today = new Date().toISOString().slice(0, 10);
     const cutoff = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
     const ranges = new Map();
@@ -113,7 +170,7 @@ export default async function handler(req, res) {
       if (skipOwn && own.has(k)) return; // bản chép ngược đặt phòng của chính sàn nhận link
       ranges.set(k, { start, end });
     };
-    for (const l of lists) if (l.cal.id !== p.x) for (const e of l.events) add(e.start, e.end);
+    for (const l of lists) if (l.cal.id !== p.x) for (const e of l.events) if (!isEcho(l.cal.id, e)) add(e.start, e.end);
     // đặt phòng trực tiếp luôn được xuất
     for (const m of data.manual || []) if (m.roomId === p.r) add(m.start, m.end, { skipOwn: false });
 
@@ -129,6 +186,7 @@ export default async function handler(req, res) {
         'SUMMARY:Not available (Hostexa)', 'TRANSP:OPAQUE', 'END:VEVENT');
     }
     lines.push('END:VCALENDAR');
+    await rememberEcho(p, ranges, newEcho, cutoff, mem).catch((e) => console.error('feedecho', e));
     return sendText(res, 200, lines.join(CRLF) + CRLF, {
       'Cache-Control': 's-maxage=120, stale-while-revalidate=300',
       'Content-Disposition': `inline; filename="hostexa-${today}.ics"`,

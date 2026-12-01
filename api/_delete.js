@@ -30,6 +30,7 @@ export async function deleteAccount(user, { dry = false } = {}) {
   if (wholeWs) {
     const data = (await getJSON(wsFile(me.ws), { etag: false }))?.data?.data; // file ws = { version, data }
     await Promise.all((data?.calendars || []).map((c) => delJSON(`feedcache/${c.id}.json`)));
+    await delJSON(`feedecho/${me.ws}.json`); // khoảng ngày đã gửi cho các sàn (chống vòng lặp chặn lịch)
     await delJSON(wsFile(me.ws));
     await delJSON(finFile(me.ws));
     await updateJSON(WORKSPACES, (d) => ({ ...d, workspaces: (d?.workspaces || []).filter((w) => w.id !== me.ws) }), { workspaces: [] });
