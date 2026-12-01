@@ -1597,3 +1597,100 @@ input.switch:checked::after { transform: translateX(18px); }
 .req-banner span { flex: 1; display: grid; gap: 2px; }
 .req-banner small { color: var(--ink-2); }
 .req-row .btn.tiny.primary, .approved-card .btn.tiny.primary { background: var(--nav); color: #fff; border-color: var(--nav); }
+
+/* ---- Hướng dẫn cài app ra màn hình chính (InstallGuide.jsx) ---- */
+.ig { position: fixed; inset: 0; z-index: 90; background: var(--grad-soft); display: flex; flex-direction: column; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; animation: fade .3s ease; }
+.ig > * { width: 100%; max-width: 460px; margin-left: auto; margin-right: auto; }
+.ig-top { display: flex; align-items: center; gap: 10px; }
+.ig-top h2 { flex: 1; margin: 0; font-family: var(--font-head); font-size: 21px; line-height: 1.15; font-weight: 600; }
+.ig-skip { display: inline-flex; align-items: center; gap: 4px; padding: 8px 12px; border-radius: 999px; background: rgba(255,255,255,.75); color: var(--ink-2); font-weight: 600; font-size: 14px; }
+.ig-sub { margin: 8px auto 12px; color: var(--ink-2); font-size: 14.5px; }
+.ig-tabs { margin-bottom: 10px; background: rgba(255,255,255,.7); }
+.ig-warn { margin: 0 auto 10px; padding: 8px 12px; border-radius: 12px; background: #FFF1DC; color: #8A5200; font-size: 13.5px; }
+.ig-stage { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; min-height: 0; }
+.ig-appicon { width: 26px; height: 26px; border-radius: 7px; flex: none; }
+.ig-appicon.big { width: 44px; height: 44px; border-radius: 11px; }
+
+/* điện thoại minh hoạ */
+.ig-phone { position: relative; width: 210px; height: 360px; flex: none; border-radius: 34px; background: #1D1530; padding: 9px; box-shadow: var(--shadow-lg); animation: ig-phone-in .5s cubic-bezier(.2,.8,.2,1); }
+.ig-phone::before { content: ''; position: absolute; top: 14px; left: 50%; width: 56px; height: 15px; margin-left: -28px; border-radius: 99px; background: #1D1530; z-index: 3; }
+.ig-phone.android::before { width: 10px; height: 10px; margin-left: -5px; top: 15px; }
+.ig-screen { position: relative; height: 100%; border-radius: 26px; overflow: hidden; background: #fff; font-size: 10px; }
+.ig-screen.soft { background: #F2F1F6; }
+.ig-screen.dim .ig-page { filter: brightness(.6); }
+.ig-screen.wall { background: linear-gradient(160deg, #C6A8FF, #FF9CC2 55%, #FFC67A); }
+.ig-page { padding: 34px 12px 10px; transition: filter .3s; }
+.ig-phone.android .ig-page { padding-top: 10px; }
+.ig-page-head { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 10px; }
+.ig-page-head .ig-appicon { width: 20px; height: 20px; border-radius: 6px; }
+.ig-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.ig-tiles span { height: 46px; border-radius: 10px; }
+.ig-tiles .v { background: var(--violet); } .ig-tiles .y { background: var(--yellow); } .ig-tiles .b { background: var(--blue); } .ig-tiles .p { background: var(--pink); }
+.ig-line { height: 9px; border-radius: 5px; background: var(--line); margin-bottom: 6px; }
+.ig-line.s { width: 60%; }
+.ig .hl { position: relative; color: var(--violet-ink); background: var(--violet-soft); box-shadow: 0 0 0 2px var(--violet); animation: ig-glow 1.4s ease-in-out infinite; }
+
+/* Safari */
+.ig-safari-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 7px 8px 10px; background: rgba(246,244,250,.96); border-top: 1px solid var(--line); animation: ig-slide-up .45s .1s both; }
+.ig-url { display: block; padding: 6px 8px; border-radius: 9px; background: #fff; text-align: center; font-size: 10px; color: var(--ink-2); box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.ig-safari-tools { display: flex; justify-content: space-between; align-items: center; padding: 7px 6px 0; color: #2F6BD3; font-size: 15px; }
+.ig-safari-tools > span { display: inline-flex; padding: 2px 4px; border-radius: 7px; }
+/* bảng chia sẻ / menu */
+.ig-sheet { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 8px; border-radius: 16px; background: #F2F1F6; animation: ig-slide-up .5s .15s both; }
+.ig-sheet-app { display: flex; gap: 6px; align-items: center; padding: 4px 4px 8px; }
+.ig-sheet-app small, .ig-dialog-body small { display: block; color: var(--muted); font-size: 9px; }
+.ig-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 9px; background: #fff; font-size: 10.5px; border-bottom: 1px solid var(--line); }
+.ig-sheet .ig-row:nth-of-type(2) { border-radius: 10px 10px 0 0; } .ig-sheet .ig-row:last-child { border-radius: 0 0 10px 10px; border-bottom: 0; }
+.ig-row.hl { border-radius: 8px; font-weight: 700; z-index: 1; }
+.ig-row svg { width: 14px; height: 14px; }
+.ig-dialog-top { display: flex; justify-content: space-between; align-items: center; padding: 34px 10px 10px; font-size: 10.5px; color: #2F6BD3; animation: ig-slide-up .45s .1s both; }
+.ig-dialog-top b { color: var(--ink); font-size: 10.5px; }
+.ig-dialog-top .hl { padding: 3px 7px; border-radius: 8px; font-weight: 700; }
+.ig-dialog-body { display: flex; gap: 8px; align-items: center; margin: 0 10px; padding: 10px; border-radius: 12px; background: #fff; font-size: 11px; }
+/* Chrome */
+.ig-chrome-bar { display: flex; align-items: center; gap: 6px; padding: 32px 8px 7px; background: #F6F4FA; animation: ig-slide-down .45s .1s both; }
+.ig-chrome-bar .ig-url { flex: 1; text-align: left; border-radius: 99px; }
+.ig-more { display: inline-flex; padding: 3px; border-radius: 8px; color: var(--ink-2); }
+.ig-menu { position: absolute; right: 6px; top: 46px; width: 128px; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: var(--shadow-lg); transform-origin: top right; animation: ig-pop .4s .15s both; }
+.ig-menu .ig-row { border-bottom: 0; padding: 7px 10px; }
+.ig-adialog { position: absolute; left: 14px; right: 14px; top: 34%; padding: 12px 10px 8px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-lg); font-size: 11px; animation: ig-pop .4s .15s both; }
+.ig-adialog .ig-dialog-body { margin: 8px 0; padding: 4px 0; }
+.ig-abtns { display: flex; justify-content: flex-end; gap: 6px; font-weight: 700; color: var(--violet-ink); }
+.ig-abtns span { padding: 4px 9px; border-radius: 99px; }
+/* màn hình chính */
+.ig-home { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 10px; padding: 40px 12px; }
+.ig-app { aspect-ratio: 1; border-radius: 11px; background: hsl(var(--h) 60% 85% / .9); }
+.ig-new { grid-column: 3; grid-row: 2; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; animation: ig-pop .55s .35s both; }
+.ig-new small { color: #fff; font-size: 9px; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.ig-new .ig-appicon { width: 100%; height: auto; aspect-ratio: 1; box-shadow: 0 0 0 3px #fff, 0 6px 14px rgba(0,0,0,.25); }
+
+/* điểm chạm */
+.ig-tap { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; z-index: 4; pointer-events: none; animation: ig-tap-in .4s .55s both; }
+.ig-tap::before, .ig-tap i { content: ''; position: absolute; inset: 0; border-radius: 50%; }
+.ig-tap::before { background: rgba(107,79,216,.35); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(34,16,63,.35); animation: ig-press 1.6s 1s ease-in-out infinite; }
+.ig-tap i { border: 2px solid var(--violet-ink); animation: ig-ring 1.6s 1s ease-out infinite; opacity: 0; }
+
+/* hộp chữ */
+.ig-card { display: flex; gap: 12px; width: 100%; padding: 14px 16px; border-radius: var(--r); background: #fff; box-shadow: var(--shadow); animation: rise .5s .2s cubic-bezier(.2,.8,.2,1) both; }
+.ig-num { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--nav); color: #fff; font-family: var(--font-head); font-size: 15px; animation: mark-in .45s .35s both; }
+.ig-title { display: block; font-family: var(--font-head); font-size: 17px; font-weight: 600; margin-bottom: 3px; animation: rise .45s .3s both; }
+.ig-card p { margin: 0; color: var(--ink-2); font-size: 14.5px; animation: rise .45s .42s both; }
+.ig-card p svg { width: 15px; height: 15px; vertical-align: -2px; color: #2F6BD3; }
+.ig-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; }
+.ig-dots { display: flex; gap: 6px; }
+.ig-dots button { width: 8px; height: 8px; border-radius: 99px; background: rgba(34,16,63,.18); transition: width .25s, background .25s; }
+.ig-dots button.on { width: 22px; background: var(--nav); }
+.ig-foot .btn.ghost { width: 44px; padding: 0; justify-content: center; }
+
+@keyframes ig-phone-in { from { opacity: 0; transform: translateY(24px) scale(.94); } }
+@keyframes ig-slide-up { from { transform: translateY(100%); } }
+@keyframes ig-slide-down { from { transform: translateY(-100%); } }
+@keyframes ig-pop { from { opacity: 0; transform: scale(.6); } }
+@keyframes ig-glow { 50% { box-shadow: 0 0 0 4px rgba(169,139,255,.55); } }
+@keyframes ig-tap-in { from { opacity: 0; transform: scale(1.8); } }
+@keyframes ig-press { 0%, 100% { transform: scale(1); } 15% { transform: scale(.78); } 30% { transform: scale(1); } }
+@keyframes ig-ring { 0% { transform: scale(.8); opacity: .9; } 70% { transform: scale(2); opacity: 0; } 100% { opacity: 0; } }
+@media (max-height: 700px) { .ig-phone { width: 176px; height: 300px; } .ig-sub { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ig, .ig *, .ig *::before { animation: none !important; }
+}

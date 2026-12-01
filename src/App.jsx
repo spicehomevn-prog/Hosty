@@ -22,6 +22,7 @@ import { LogoMark } from './components/Logo.jsx';
 import { Intro, LoadingRing } from './components/Intro.jsx';
 import { UpgradeHost, openUpgrade, LockBadge, SHOW } from './components/Upgrade.jsx';
 import CleanerApp from './components/CleanerHome.jsx';
+import { InstallGuideHost } from './components/InstallGuide.jsx';
 
 // màn chào chỉ chạy 1 lần mỗi lần mở app (không chạy lại khi đăng nhập / đổi cơ sở)
 let introPlayed = false;
@@ -60,7 +61,10 @@ export default function App() {
       </StoreProvider>
     );
   }
-  return <>{body}<Toaster /><UpgradeHost />{intro && <Intro name={s.session?.demo ? '' : s.user?.name} onDone={() => setIntro(false)} />}</>;
+  return <>{body}<Toaster /><UpgradeHost />
+    {/* lần đăng nhập đầu trên máy này: hướng dẫn cài app ra màn hình chính (sau màn chào) */}
+    <InstallGuideHost userId={s.session && !s.session.demo ? s.user?.id : null} enabled={!intro} />
+    {intro && <Intro name={s.session?.demo ? '' : s.user?.name} onDone={() => setIntro(false)} />}</>;
 }
 
 function Splash({ cloud, onLogout }) {

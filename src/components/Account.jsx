@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Cloud, CloudOff, RefreshCw, AlertTriangle, LogOut, KeyRound, ArrowLeftRight, Users, Loader2, CheckCircle2 } from '../lib/icons.jsx';
+import { Cloud, CloudOff, RefreshCw, AlertTriangle, LogOut, KeyRound, ArrowLeftRight, Users, Loader2, CheckCircle2, Download } from '../lib/icons.jsx';
 import { useSession } from '../lib/session.jsx';
 import { useStore } from '../lib/store.jsx';
 import { roleLabel, KINDS, kindOf, assignedLocations } from '../lib/perm.js';
@@ -8,6 +8,8 @@ import { Sheet, Field, toast } from './ui.jsx';
 import { AdminSheet, KindPick } from './Admin.jsx';
 import { openUpgrade, SHOW } from './Upgrade.jsx';
 import { useMembers } from '../lib/members.js';
+import { openInstallGuide } from './InstallGuide.jsx';
+import { isStandalone } from '../lib/notify.js';
 import { Lock, Copy, Trash2, Plus } from '../lib/icons.jsx';
 
 /** Admin cơ sở tự thêm / xoá nhân viên dọn phòng, tối đa theo gói (Miễn phí 2, Cơ bản 2, Nâng cao 5, Cao cấp 10, VIP không giới hạn) */
@@ -271,6 +273,7 @@ export function AccountCard() {
       <div className="row gap8 wrap">
         <button className="btn tiny" onClick={() => cloud.syncNow()} disabled={cloud.status === 'syncing'}><RefreshCw size={14} className={cloud.status === 'syncing' ? 'spin' : ''} /> Đồng bộ ngay</button>
         {s.workspaces.length > 1 && <button className="btn tiny" onClick={() => s.selectWs(null)}><ArrowLeftRight size={14} /> Đổi cơ sở</button>}
+        {!isStandalone() && <button className="btn tiny" onClick={openInstallGuide}><Download size={14} /> Cài app ra màn hình chính</button>}
         {s.role !== 'owner' && <button className="btn tiny" onClick={() => setPw(true)}><KeyRound size={14} /> Đổi mật khẩu</button>}
         {s.role === 'owner' && <button className="btn tiny" onClick={() => setAdmin(true)}><Users size={14} /> Quản lý tài khoản{pending > 0 && <span className="req-badge">{pending} chờ duyệt</span>}</button>}
         <button className="btn tiny danger" onClick={logout}><LogOut size={14} /> Đăng xuất</button>
