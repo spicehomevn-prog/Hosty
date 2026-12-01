@@ -119,10 +119,11 @@ export default route(async (req, res) => {
       checkMemberChange(prev, next, user);
       data = applyMemberChange(full, prev, next, TASK_TICK_FIELDS);
     }
-    // giới hạn phòng / địa điểm theo gói (chỉ chặn khi thêm vượt giới hạn so với dữ liệu đang có)
+    // giới hạn phòng / địa điểm / lịch đồng bộ theo gói (chỉ chặn khi thêm vượt giới hạn so với dữ liệu đang có)
     {
-      const limit = limitError(wsRec, data.locations, cur?.data?.data?.locations || []);
-      if (limit) throw new HttpError(400, `${limit} – nâng cấp gói để thêm`, { pro: true });
+      const old = cur?.data?.data || {};
+      const limit = limitError(wsRec, data.locations, old.locations || [], data.calendars || [], old.calendars || []);
+      if (limit) throw new HttpError(400, `${limit} – liên hệ Hostexa để mở thêm`, { pro: true });
     }
 
     const doc = { version: curVersion + 1, updatedAt: Date.now(), updatedBy: user.name || user.username, data };

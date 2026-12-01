@@ -7,7 +7,7 @@ import { Logo } from './Logo.jsx';
 import { LegalLinks } from './Legal.jsx';
 import { POLICY_VERSION } from '../lib/legal.js';
 
-/** Đăng ký dùng thử miễn phí: gửi yêu cầu (họ tên, SĐT Zalo, mật khẩu tự đặt) -> chủ hệ thống duyệt rồi mới đăng nhập được */
+/** Đăng ký dùng miễn phí: gửi yêu cầu (họ tên, SĐT Zalo, mật khẩu tự đặt) -> chủ hệ thống duyệt rồi mới đăng nhập được */
 function Signup({ onBack, onSent }) {
   const { signup } = useSession();
   const [f, setF] = useState({ wsName: '', name: '', phone: '', password: '', again: '' });
@@ -70,24 +70,24 @@ function Signup({ onBack, onSent }) {
       </label>
       {err && <p className="form-error">{err}</p>}
       <button className="btn primary lg block" type="submit" disabled={busy || !agree}>
-        {busy ? <Loader2 size={18} className="spin" /> : <Sparkles size={18} />} Gửi yêu cầu dùng thử
+        {busy ? <Loader2 size={18} className="spin" /> : <Sparkles size={18} />} Gửi yêu cầu đăng ký
       </button>
-      <p className="tiny muted center">Miễn phí {TRIAL.days} ngày kể từ khi được duyệt · tối đa {TRIAL.maxRooms} phòng, {TRIAL.maxLocations} địa điểm · không cần thanh toán</p>
+      <p className="tiny muted center">Miễn phí, không giới hạn thời gian · tối đa {TRIAL.maxRooms} phòng, {TRIAL.maxLocations} địa điểm, {TRIAL.maxCalendars} lịch đồng bộ · không cần thanh toán</p>
       <button type="button" className="link-btn center-btn" onClick={onBack}>Đã có tài khoản?{" "}<b>Đăng nhập</b></button>
     </form>
   );
 }
 
-/** Đã gửi yêu cầu dùng thử: chờ chủ hệ thống duyệt */
+/** Đã gửi yêu cầu đăng ký: chờ chủ hệ thống duyệt */
 function SignupSent({ sent, onBack }) {
   return (
     <div className="login-form signup-sent">
       <span className="sent-ico"><CheckCircle2 size={40} /></span>
-      <h2>Đã gửi yêu cầu dùng thử</h2>
+      <h2>Đã gửi yêu cầu đăng ký</h2>
       <p>Cảm ơn <b>{sent.name}</b>! Chúng tôi sẽ duyệt và nhắn Zalo tới số <b>{sent.phone}</b> khi tài khoản được kích hoạt (thường trong ngày).</p>
-      <p className="muted">Sau đó, đăng nhập bằng <b>số điện thoại</b> và <b>mật khẩu bạn vừa đặt</b>. Dùng thử miễn phí {TRIAL.days} ngày.</p>
+      <p className="muted">Sau đó, đăng nhập bằng <b>số điện thoại</b> và <b>mật khẩu bạn vừa đặt</b>. Dùng miễn phí, không giới hạn thời gian.</p>
       <button type="button" className="btn primary lg block" onClick={onBack}><LogIn size={18} /> Về màn đăng nhập</button>
-      {SUPPORT && <button type="button" className="link-btn center-btn" onClick={() => openSupport(`Xin chào, tôi vừa gửi yêu cầu dùng thử Hostexa.\nHọ tên: ${sent.name}\nSĐT: ${sent.phone}`)}>Cần kích hoạt sớm? <b>Nhắn Zalo</b></button>}
+      {SUPPORT && <button type="button" className="link-btn center-btn" onClick={() => openSupport(`Xin chào, tôi vừa gửi yêu cầu đăng ký Hostexa.\nHọ tên: ${sent.name}\nSĐT: ${sent.phone}`)}>Cần kích hoạt sớm? <b>Nhắn Zalo</b></button>}
     </div>
   );
 }
@@ -119,8 +119,8 @@ export default function Login() {
         <div className="wa-card yellow" style={{ '--d': '.58s' }}><Sparkles size={24} /><span>Thẻ dọn phòng</span></div>
         <div className="wa-card pink" style={{ '--d': '.71s' }}><CheckCircle2 size={24} /><span>Task mỗi ngày</span></div>
       </div>
-      <h1 className={mode === 'signup' ? '' : 'rise'} style={{ '--i': 9 }}>{sent ? 'Hostexa' : mode === 'signup' ? 'Dùng thử Hostexa miễn phí' : 'Đăng nhập Hostexa'}</h1>
-      <p className={`muted ${mode === 'signup' ? '' : 'rise'}`} style={{ '--i': 10 }}>{sent ? '' : mode === 'signup' ? `Gửi yêu cầu trong 1 phút. Sau khi được duyệt, dùng thử miễn phí ${TRIAL.days} ngày.` : 'Dữ liệu tự đồng bộ giữa các máy mỗi 15 phút.'}</p>
+      <h1 className={mode === 'signup' ? '' : 'rise'} style={{ '--i': 9 }}>{sent ? 'Hostexa' : mode === 'signup' ? 'Dùng Hostexa miễn phí' : 'Đăng nhập Hostexa'}</h1>
+      <p className={`muted ${mode === 'signup' ? '' : 'rise'}`} style={{ '--i': 10 }}>{sent ? '' : mode === 'signup' ? 'Gửi yêu cầu trong 1 phút. Sau khi được duyệt, dùng miễn phí, không giới hạn thời gian.' : 'Dữ liệu tự đồng bộ giữa các máy.'}</p>
 
       {sent ? <SignupSent sent={sent} onBack={() => { setSent(null); setMode('login'); }} />
         : mode === 'signup' ? <Signup onBack={() => setMode('login')} onSent={setSent} /> : <>
@@ -150,7 +150,7 @@ export default function Login() {
       </form>
 
       <button className="btn signup-btn lg block rise" style={{ '--i': 12 }} onClick={() => setMode('signup')}>
-        <Sparkles size={18} /> Đăng ký tài khoản dùng thử miễn phí
+        <Sparkles size={18} /> Đăng ký tài khoản miễn phí
       </button>
       {demoLink && <button className="link-btn center-btn" onClick={startDemo}>Xem thử với dữ liệu mẫu</button>}
       <SupportLink />

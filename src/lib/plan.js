@@ -1,14 +1,15 @@
 // Gói dịch vụ của cơ sở (dùng chung app + máy chủ).
-// 'trial' (tự đăng ký, chủ hệ thống duyệt, 30 ngày) · 'basic' Cơ bản · 'advanced' Nâng cao · 'premium' Cao cấp · 'vip' (cơ sở riêng của chủ, đủ tính năng).
+// 'trial' = Miễn phí (tự đăng ký, chủ hệ thống duyệt, không thời hạn, giới hạn để chạy được trên Vercel Hobby) · 'basic' Cơ bản · 'advanced' Nâng cao · 'premium' Cao cấp · 'vip' (cơ sở riêng của chủ, đủ tính năng).
 // Cơ sở cũ chưa có gói hoặc gói 'pro' cũ = Cao cấp, không hạn (chủ hệ thống đổi sau).
 const INF = Infinity;
 export const PLANS = {
-  // dùng thử = đủ tính năng như gói Cơ bản (chỉ giới hạn thời gian)
-  trial: { id: 'trial', name: 'Dùng thử', price: 0, maxRooms: 5, maxLocations: 1, maxMembers: 2, features: ['finance', 'push', 'rates'] },
-  basic: { id: 'basic', name: 'Cơ bản', price: 65000, maxRooms: 5, maxLocations: 1, maxMembers: 2, features: ['finance', 'push', 'rates'] },
-  advanced: { id: 'advanced', name: 'Nâng cao', price: 129000, maxRooms: 15, maxLocations: INF, maxMembers: 5, features: ['finance', 'push', 'rates'] },
-  premium: { id: 'premium', name: 'Cao cấp', price: 199000, maxRooms: 30, maxLocations: INF, maxMembers: 10, features: ['finance', 'push', 'rates'] },
-  vip: { id: 'vip', name: 'VIP', price: 0, maxRooms: INF, maxLocations: INF, maxMembers: INF, features: ['finance', 'push', 'rates', 'ota'] },
+  // Miễn phí: đủ tính năng như Cơ bản, không thời hạn; giới hạn phòng / lịch iCal / chu kỳ đồng bộ để giữ chi phí máy chủ thấp
+  // maxCalendars: số lịch iCal đồng bộ tối đa của cơ sở · syncMin: chu kỳ tự đồng bộ (phút)
+  trial: { id: 'trial', name: 'Miễn phí', price: 0, maxRooms: 3, maxLocations: 1, maxMembers: 2, maxCalendars: 9, syncMin: 30, features: ['finance', 'push', 'rates'] },
+  basic: { id: 'basic', name: 'Cơ bản', price: 65000, maxRooms: 5, maxLocations: 1, maxMembers: 2, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates'] },
+  advanced: { id: 'advanced', name: 'Nâng cao', price: 129000, maxRooms: 15, maxLocations: INF, maxMembers: 5, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates'] },
+  premium: { id: 'premium', name: 'Cao cấp', price: 199000, maxRooms: 30, maxLocations: INF, maxMembers: 10, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates'] },
+  vip: { id: 'vip', name: 'VIP', price: 0, maxRooms: INF, maxLocations: INF, maxMembers: INF, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates', 'ota'] },
 };
 /** Các gói bán (theo thứ tự hiển thị) */
 export const PAID = ['basic', 'advanced', 'premium'];
@@ -35,15 +36,15 @@ export const PRO_FEATURES = {
   rooms: 'Thêm phòng',
   locations: 'Thêm địa điểm',
   members: 'Thêm nhân viên',
+  calendars: 'Thêm lịch đồng bộ',
 };
 
 export const isTrial = (ws) => ws?.plan === 'trial';
 export const isVip = (ws) => ws?.plan === 'vip';
-/** Hạn dùng (ms) của gói: dùng thử theo trialEnds, gói trả phí theo paidUntil (thiếu = không hạn), VIP không hạn */
+/** Hạn dùng (ms) của gói: gói trả phí theo paidUntil (thiếu = không hạn); Miễn phí và VIP không hạn (trialEnds cũ bỏ qua) */
 export const planEnds = (ws) => {
   const id = planId(ws);
-  if (id === 'trial') return ws?.trialEnds || null;
-  if (id === 'vip') return null;
+  if (id === 'trial' || id === 'vip') return null;
   return ws?.paidUntil || null;
 };
 export const planExpired = (ws, now = Date.now()) => { const e = planEnds(ws); return !!e && now > e; };
@@ -51,7 +52,7 @@ export const planDaysLeft = (ws, now = Date.now()) => { const e = planEnds(ws); 
 // tên cũ (dùng thử)
 export const trialExpired = (ws, now = Date.now()) => isTrial(ws) && planExpired(ws, now);
 export const trialDaysLeft = (ws, now = Date.now()) => (isTrial(ws) ? planDaysLeft(ws, now) : null);
-export const TRIAL = { days: 30, ...PLANS.trial };
+export const TRIAL = PLANS.trial;
 
 /** Đếm phòng / địa điểm của dữ liệu cơ sở */
 export const countRooms = (locations = []) => locations.reduce((n, l) => n + (l.rooms || []).length, 0);
@@ -59,14 +60,20 @@ export const countRooms = (locations = []) => locations.reduce((n, l) => n + (l.
  * Lỗi vượt giới hạn gói (null nếu hợp lệ). Chỉ chặn khi TĂNG vượt giới hạn so với dữ liệu đang có
  * -> cơ sở cũ đã có sẵn nhiều phòng vẫn sửa được, chỉ không thêm được nữa.
  */
-export function limitError(ws, locations = [], prev = null) {
+export function limitError(ws, locations = [], prev = null, calendars = null, prevCalendars = null) {
   const p = planOf(ws);
   const nL = locations.length; const nR = countRooms(locations);
   const pL = prev ? prev.length : 0; const pR = prev ? countRooms(prev) : 0;
   if (nL > p.maxLocations && nL > pL) return `Gói ${p.name} tối đa ${p.maxLocations} địa điểm`;
   if (nR > p.maxRooms && nR > pR) return `Gói ${p.name} tối đa ${p.maxRooms} phòng`;
+  if (calendars) {
+    const nC = countCalendars(calendars); const pC = countCalendars(prevCalendars || []);
+    if (nC > p.maxCalendars && nC > pC) return `Gói ${p.name} tối đa ${p.maxCalendars} lịch đồng bộ`;
+  }
   return null;
 }
+/** Số lịch iCal đang đồng bộ (có link) */
+export const countCalendars = (calendars = []) => calendars.filter((c) => c.url || c.hasUrl).length;
 export const trialLimitError = (locations = []) => limitError({ plan: 'trial' }, locations);
 
 /** SĐT Việt Nam -> dạng 0xxxxxxxxx (null nếu không hợp lệ) */

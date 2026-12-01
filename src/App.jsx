@@ -41,10 +41,11 @@ export default function App() {
   const scope = useMemo(() => {
     if (s.session?.demo) return { cacheKey: 'hosty:demo', cloud: null, initial: demoState };
     if (s.token && s.workspace) {
-      return { cacheKey: `hosty:data:${s.workspace.id}`, cloud: { token: s.token, ws: s.workspace.id }, onAuthError: s.logout };
+      // every: chu kỳ tự đồng bộ theo gói (Miễn phí 30 phút, các gói khác 15 phút)
+      return { cacheKey: `hosty:data:${s.workspace.id}`, cloud: { token: s.token, ws: s.workspace.id, every: (s.plan.limits.syncMin || 15) * 60e3 }, onAuthError: s.logout };
     }
     return null;
-  }, [s.session?.demo, s.token, s.workspace?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s.session?.demo, s.token, s.workspace?.id, s.plan.limits.syncMin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   let body;
   if (!s.session) body = <Login />;
@@ -164,14 +165,14 @@ function Workspace() {
     goto: setTab,
   };
   const canCreate = can(role, 'booking');
-  // gói dùng thử: Tài chính hiện nhưng khoá
+  // gói không có Tài chính: hiện nhưng khoá
   const finLocked = !s.plan.has('finance') && can(role, 'finance');
 
   return (
     <div className="app">
       {s.plan.expired && (
         <button className="expired-bar" onClick={() => openUpgrade(null)}>
-          {s.plan.trial ? 'Hết hạn dùng thử' : SHOW ? `Gói ${s.plan.name} đã hết hạn` : 'Đã hết hạn'} – dữ liệu chỉ xem. <b>{!SHOW ? 'Liên hệ gia hạn' : s.plan.trial ? 'Chọn gói' : 'Gia hạn'}</b>
+          {s.plan.trial ? 'Tài khoản đã khoá' : SHOW ? `Gói ${s.plan.name} đã hết hạn` : 'Đã hết hạn'} – dữ liệu chỉ xem. <b>{!SHOW ? 'Liên hệ gia hạn' : s.plan.trial ? 'Chọn gói' : 'Gia hạn'}</b>
         </button>
       )}
       <main key={tab} className={`page page-${tab}`}>

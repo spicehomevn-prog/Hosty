@@ -4,7 +4,7 @@
 // GET  /api/auth?members=1&ws=ID                               -> { members: [{id, name, username, role}] }
 // POST /api/auth {action:'signup', wsName, name, phone, password, consent:true, policyVersion}  -> { pending:true }  (gửi yêu cầu dùng thử, chủ hệ thống duyệt trong /api/admin)
 // POST /api/auth {action:'delete-account', password, dry?}  -> xoá tài khoản của chính mình; admin duy nhất của cơ sở thì xoá cả cơ sở + dữ liệu
-// POST /api/auth {action:'add-member', ws, name} / {action:'remove-member', ws, id}  (admin cơ sở dùng thử, tối đa 1 member)
+// POST /api/auth {action:'add-member', ws, name} / {action:'remove-member', ws, id}  (admin cơ sở, tối đa theo gói)
 import { createHash } from 'node:crypto';
 import { route, send, readBody, query, HttpError } from './_http.js';
 import { updateJSON } from './_store.js';
@@ -13,7 +13,7 @@ import {
 } from './_auth.js';
 import { createAccount, createWorkspace } from './_accounts.js';
 import { cleanLocations } from './_scope.js';
-import { TRIAL, isTrial, planExpired, planOf, normPhone } from '../src/lib/plan.js';
+import { isTrial, planExpired, planOf, normPhone } from '../src/lib/plan.js';
 import { POLICY_VERSION } from '../src/lib/legal.js';
 import { deleteAccount } from './_delete.js';
 import { addRequest, loadRequests } from './_trials.js';
@@ -39,7 +39,7 @@ async function signup(req, b) {
   if (b.policyVersion !== POLICY_VERSION) throw new HttpError(409, 'Điều khoản vừa được cập nhật. Vui lòng tải lại trang rồi đăng ký lại.');
   const { accounts } = await loadAccounts({ fresh: true });
   if (accounts.some((a) => a.username === phone)) throw new HttpError(409, 'Số điện thoại này đã có tài khoản – hãy đăng nhập');
-  if ((await loadRequests()).some((x) => x.phone === phone)) throw new HttpError(409, 'Số điện thoại này đã gửi yêu cầu dùng thử, vui lòng chờ duyệt');
+  if ((await loadRequests()).some((x) => x.phone === phone)) throw new HttpError(409, 'Số điện thoại này đã gửi yêu cầu đăng ký, vui lòng chờ duyệt');
   // chống spam: tối đa 3 lần đăng ký / IP / ngày (lưu dạng băm, không lưu IP thật)
   const h = ipHash(ipOf(req));
   const now = Date.now();
@@ -52,7 +52,7 @@ async function signup(req, b) {
   // chưa tạo tài khoản: lưu yêu cầu chờ chủ hệ thống duyệt (mật khẩu chỉ lưu dạng băm)
   const pw = await hashPassword(password);
   const r = await addRequest({ name, phone, wsName, ...pw, consent: { at: now, version: POLICY_VERSION, terms: true, privacy: true } });
-  await pushSend('owner', null, { title: '🆕 Yêu cầu dùng thử Hostexa', body: `${name} · ${phone}${wsName ? ` · ${wsName}` : ''}`, url: '/?tab=places' }).catch(() => {});
+  await pushSend('owner', null, { title: '🆕 Yêu cầu đăng ký Hostexa', body: `${name} · ${phone}${wsName ? ` · ${wsName}` : ''}`, url: '/?tab=places' }).catch(() => {});
   return { pending: true, phone, at: r.at };
 }
 
@@ -63,13 +63,13 @@ async function loginOrPending(username, password) {
     const phone = normPhone(username);
     const r = phone && (await loadRequests()).find((x) => x.phone === phone);
     if (r && (await checkPassword(String(password || ''), r.salt, r.passHash))) {
-      throw new HttpError(403, 'Yêu cầu dùng thử của bạn đang chờ duyệt. Chúng tôi sẽ nhắn Zalo khi tài khoản được kích hoạt.');
+      throw new HttpError(403, 'Yêu cầu đăng ký của bạn đang chờ duyệt. Chúng tôi sẽ nhắn Zalo khi tài khoản được kích hoạt.');
     }
     throw e;
   }
 }
 
-/** Admin cơ sở tự quản lý nhân viên dọn phòng (tối đa theo gói: dùng thử 1, Cơ bản 2, Nâng cao 5, Cao cấp 10, VIP không giới hạn) */
+/** Admin cơ sở tự quản lý nhân viên dọn phòng (tối đa theo gói: Miễn phí 2, Cơ bản 2, Nâng cao 5, Cao cấp 10, VIP không giới hạn) */
 async function planAdmin(req, b) {
   const user = await requireUser(req);
   if ((user.role !== 'admin' && user.role !== 'owner') || !canAccess(user, b.ws)) throw new HttpError(403, 'Chỉ admin cơ sở được thực hiện');

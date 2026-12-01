@@ -34,7 +34,7 @@ export default function Onboarding({ editing, onDone, onCancel, initialName = ''
 
   const key = STEPS[step];
 
-  // giới hạn phòng / địa điểm theo gói -> vượt thì mở hộp nâng cấp, không thêm
+  // giới hạn phòng / địa điểm / lịch đồng bộ theo gói -> vượt thì mở hộp nâng cấp, không thêm
   const { plan } = useSession();
   const lim = plan.limits;
   const roomTotal = locations.reduce((n, l) => n + l.rooms.length, 0);
@@ -55,7 +55,10 @@ export default function Onboarding({ editing, onDone, onCancel, initialName = ''
   };
   const updRoom = (loc, rid, nm) => updLoc(loc.id, { rooms: loc.rooms.map((r) => (r.id === rid ? { ...r, name: nm } : r)) });
 
-  const addCal = (roomId) => setCalendars((cs) => [...cs, { id: uid(), roomId, platform: '', url: '', checkIn: defIn, checkOut: defOut }]);
+  const addCal = (roomId) => {
+    if (calendars.length >= lim.maxCalendars) { openUpgrade('calendars'); return; }
+    setCalendars((cs) => [...cs, { id: uid(), roomId, platform: '', url: '', checkIn: defIn, checkOut: defOut }]);
+  };
   const updCal = (id, patch) => setCalendars((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
   const delCal = (id) => setCalendars((cs) => cs.filter((c) => c.id !== id));
 
@@ -144,7 +147,7 @@ export default function Onboarding({ editing, onDone, onCancel, initialName = ''
           <h2>Bạn có bao nhiêu địa điểm?</h2>
           <p className="muted">Mỗi địa điểm là một toà nhà / chi nhánh có địa chỉ riêng.</p>
           <div className="big-stepper"><Stepper value={locations.length} onChange={setCount} min={1} max={20} /></div>
-          {Number.isFinite(lim.maxLocations) && <TrialLimit text={`${SHOW ? `Gói ${plan.name}` : 'Dùng thử'}: tối đa ${lim.maxLocations} địa điểm`} feature="locations" />}
+          {Number.isFinite(lim.maxLocations) && <TrialLimit text={`${SHOW ? `Gói ${plan.name}` : 'Miễn phí'}: tối đa ${lim.maxLocations} địa điểm`} feature="locations" />}
           <div className="loc-preview">
             {locations.map((l, i) => <span key={l.id} className="loc-pill"><MapPin size={14} />{l.name || `Địa điểm ${i + 1}`}</span>)}
           </div>
@@ -156,7 +159,7 @@ export default function Onboarding({ editing, onDone, onCancel, initialName = ''
           <span className="eyebrow">Câu hỏi 3</span>
           <h2>Địa chỉ & phòng của từng địa điểm</h2>
           <p className="muted">Nhập địa chỉ, số phòng và đặt tên cho từng phòng.</p>
-          {Number.isFinite(lim.maxRooms) && <TrialLimit text={`${SHOW ? `Gói ${plan.name}` : 'Dùng thử'}: ${roomTotal}/${lim.maxRooms} phòng`} feature="rooms" />}
+          {Number.isFinite(lim.maxRooms) && <TrialLimit text={`${SHOW ? `Gói ${plan.name}` : 'Miễn phí'}: ${roomTotal}/${lim.maxRooms} phòng`} feature="rooms" />}
           {locations.map((loc, i) => (
             <div key={loc.id} className={`setup-card tone-${['violet', 'yellow', 'pink', 'blue'][i % 4]}`}>
               <div className="setup-card-head">
@@ -188,6 +191,7 @@ export default function Onboarding({ editing, onDone, onCancel, initialName = ''
           <span className="eyebrow">Câu hỏi 4</span>
           <h2>Đồng bộ lịch phòng</h2>
           <p className="muted">Với mỗi phòng, nhập tên sàn và link iCal (.ics) xuất từ sàn đó. Bấm <b>+</b> để thêm lịch của sàn khác cho cùng phòng. Phòng không có link có thể để trống.</p>
+          {Number.isFinite(lim.maxCalendars) && <TrialLimit text={`${SHOW ? `Gói ${plan.name}` : 'Miễn phí'}: ${calendars.length}/${lim.maxCalendars} lịch đồng bộ`} feature="calendars" />}
           <div className="default-times">
             <span><Clock size={16} /> Giờ mặc định</span>
             <label>Nhận <input type="time" className="input time" value={defIn} onChange={(e) => setDefIn(e.target.value)} /></label>

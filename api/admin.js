@@ -10,7 +10,7 @@ import {
 import { createAccount, createWorkspace, RESERVED } from './_accounts.js';
 import { cleanLocations } from './_scope.js';
 import { loadRequests, publicRequest, approveRequest, rejectRequest } from './_trials.js';
-import { TRIAL, PLANS, PAID, COMBOS, comboPrice } from '../src/lib/plan.js';
+import { PLANS, PAID, COMBOS, comboPrice } from '../src/lib/plan.js';
 
 /** Cộng n tháng (theo lịch, giờ VN) vào mốc ms */
 const addMonthsMs = (t, n) => {
@@ -72,7 +72,6 @@ export default route(async (req, res) => {
         if (!ws) throw new HttpError(404, 'Không tìm thấy cơ sở');
         ws.plan = b.plan;
         ws.planAt = Date.now();
-        if (b.plan === 'trial' && !ws.trialEnds) ws.trialEnds = Date.now() + TRIAL.days * 864e5;
         // gói trả phí lần đầu: 1 tháng
         if (PAID.includes(b.plan) && !ws.paidUntil) ws.paidUntil = addMonthsMs(Date.now(), 1);
         return d;
@@ -92,18 +91,6 @@ export default route(async (req, res) => {
         ws.plan = plan;
         ws.paidUntil = addMonthsMs(Math.max(Date.now(), ws.paidUntil || 0), months);
         ws.payments = [{ at: Date.now(), plan, months, amount: comboPrice(plan, months) }, ...(ws.payments || [])].slice(0, 24);
-        return d;
-      }, { workspaces: [] });
-      return send(res, 200, { workspace: ws });
-    }
-    case 'extend-trial': {
-      const days = Math.min(90, Math.max(1, Number(b.days) || TRIAL.days));
-      let ws;
-      await updateJSON(WORKSPACES, (d) => {
-        ws = d.workspaces.find((w) => w.id === b.id);
-        if (!ws) throw new HttpError(404, 'Không tìm thấy cơ sở');
-        ws.plan = 'trial';
-        ws.trialEnds = Math.max(Date.now(), ws.trialEnds || 0) + days * 864e5;
         return d;
       }, { workspaces: [] });
       return send(res, 200, { workspace: ws });

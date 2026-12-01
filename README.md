@@ -66,16 +66,16 @@ Ngoài ra trong form task vẫn có **Thêm tay vào lịch** (.ics cho iPhone, 
 ## Gói dịch vụ
 | Gói | Phòng | Địa điểm | Nhân viên | 1 tháng | 3 tháng (−5%) | 6 tháng (−8%) |
 |---|---|---|---|---|---|---|
-| Dùng thử 14 ngày | 5 | 1 | 2 | miễn phí | | |
+| Miễn phí (không hạn) | 3 | 1 | 2 | miễn phí | | |
 | Cơ bản | 5 | 1 | 2 | 65.000 ₫ | 185.000 ₫ | 359.000 ₫ |
 | Nâng cao | 15 | không giới hạn | 5 | 129.000 ₫ | 368.000 ₫ | 712.000 ₫ |
 | Cao cấp | 30 | không giới hạn | 10 | 199.000 ₫ | 567.000 ₫ | 1.098.000 ₫ |
 | VIP | không giới hạn | không giới hạn | không giới hạn | chủ hệ thống gán | | |
 
 - Giá chưa gồm VAT, combo làm tròn tới nghìn. Bảng giá và giới hạn nằm ở `src/lib/plan.js` (dùng chung app + máy chủ).
-- Dùng thử: có **đủ tính năng như gói Cơ bản** (Tài chính, Thông báo đẩy, Bảng giá), chỉ giới hạn 14 ngày. **Giá tự động từ sàn (Apify) chỉ có ở VIP** (cơ sở riêng của chủ, ví dụ Spicehome).
-- Màn đăng nhập có nút **Đăng ký tài khoản dùng thử miễn phí**: khách nhập tên cơ sở, họ tên, SĐT, mật khẩu → hệ thống tự tạo cơ sở dùng thử + tài khoản admin (đăng nhập bằng SĐT). Chống spam: tối đa 3 lần đăng ký / IP / ngày, tối đa 200 cơ sở dùng thử.
-- Hết hạn (dùng thử hoặc gói trả phí): dữ liệu **chỉ xem** cho tới khi gia hạn. Máy chủ chặn ghi, tài chính, thông báo.
+- Miễn phí: **không giới hạn thời gian**, đủ tính năng như gói Cơ bản (Tài chính, Thông báo đẩy, Bảng giá) nhưng tối đa 3 phòng, 1 địa điểm, 2 nhân viên, **9 lịch đồng bộ**, tự đồng bộ mỗi **30 phút** (các gói khác 15 phút) để chạy trong hạn mức Vercel Hobby. **Giá tự động từ sàn (Apify) chỉ có ở VIP** (cơ sở riêng của chủ, ví dụ Spicehome).
+- Màn đăng nhập có nút **Đăng ký tài khoản miễn phí**: khách nhập tên cơ sở, họ tên, SĐT, mật khẩu → gửi yêu cầu, chủ hệ thống duyệt rồi mới tạo cơ sở gói Miễn phí + tài khoản admin (đăng nhập bằng SĐT). Chống spam: tối đa 3 lần đăng ký / IP / ngày, tối đa 200 cơ sở miễn phí.
+- Hết hạn (gói trả phí): dữ liệu **chỉ xem** cho tới khi gia hạn. Máy chủ chặn ghi, tài chính, thông báo.
 - Giới hạn phòng / địa điểm chỉ chặn khi **thêm** vượt giới hạn: cơ sở cũ có sẵn nhiều phòng vẫn sửa được. Admin cơ sở tự thêm nhân viên trong giới hạn gói (Cơ sở → Tài khoản).
 - Khách bấm khoá / nhãn gói → hộp **Gói Hostexa**: chọn gói + 1/3/6 tháng → nút Zalo copy sẵn lời nhắn có gói và số tiền. Thu tiền thủ công.
 - Chủ hệ thống: **Quản lý tài khoản** → chọn gói cho từng cơ sở, bấm **+1 / +3 / +6 tháng** khi nhận tiền (cộng từ hạn hiện tại, ghi lịch sử thanh toán). Lần đầu chọn gói trả phí: hạn 1 tháng.

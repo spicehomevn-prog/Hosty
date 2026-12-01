@@ -5,7 +5,7 @@ import { pickSync, merge3, deepEqual } from './merge.js';
 import { api } from './session.jsx';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-const CLOUD_EVERY = 15 * 60 * 1000; // tự đồng bộ mỗi 15 phút
+const CLOUD_EVERY = 15 * 60 * 1000; // tự đồng bộ mỗi 15 phút (mặc định; gói Miễn phí 30 phút qua cloud.every)
 const EDIT_DEBOUNCE = 20 * 1000; // và 20 giây sau lần sửa cuối
 
 export { PLATFORMS, platformColor } from './platforms.js';
@@ -166,7 +166,7 @@ const Ctx = createContext(null);
 /**
  * scope = {
  *   cacheKey,                       // nơi lưu tạm trên máy
- *   cloud: { token, ws, user } | null,
+ *   cloud: { token, ws, user, every? } | null,
  *   initial: () => state,           // khi chưa có gì trong bộ nhớ tạm
  *   onAuthError: () => void,        // phiên hết hạn
  * }
@@ -265,12 +265,12 @@ export function StoreProvider({ scope, role, user, children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cloud?.ws, cloud?.token, persist]);
 
-  // Đồng bộ khi mở, mỗi 15 phút, khi chuyển app xuống nền / mở lại, khi có mạng trở lại
+  // Đồng bộ khi mở, mỗi 15 phút (gói Miễn phí: 30 phút), khi chuyển app xuống nền / mở lại, khi có mạng trở lại
   useEffect(() => {
     if (!cloud) return undefined;
     cloudSync();
     // app ở nền (màn hình tắt / chuyển app) thì không đồng bộ định kỳ – mở lại sẽ đồng bộ ngay (onVis)
-    const t = setInterval(() => { if (document.visibilityState !== 'hidden') cloudSync(); }, CLOUD_EVERY);
+    const t = setInterval(() => { if (document.visibilityState !== 'hidden') cloudSync(); }, cloud.every || CLOUD_EVERY);
     const onVis = () => {
       if (document.visibilityState === 'hidden') {
         if (!deepEqual(pickSync(stateRef.current), baseRef.current)) cloudSync();

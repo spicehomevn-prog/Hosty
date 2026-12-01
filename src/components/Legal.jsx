@@ -32,7 +32,7 @@ function Privacy() {
 
       <h2>1. Dữ liệu chúng tôi thu thập</h2>
       <ul>
-        <li><b>Yêu cầu dùng thử và tài khoản:</b> họ tên, số điện thoại Zalo (dùng làm tên đăng nhập và để chúng tôi liên hệ kích hoạt), tên cơ sở, mật khẩu (chỉ lưu dạng băm, không đọc lại được), thời điểm bạn đồng ý Điều khoản và Chính sách này. Yêu cầu bị từ chối được xoá ngay.</li>
+        <li><b>Yêu cầu đăng ký và tài khoản:</b> họ tên, số điện thoại Zalo (dùng làm tên đăng nhập và để chúng tôi liên hệ kích hoạt), tên cơ sở, mật khẩu (chỉ lưu dạng băm, không đọc lại được), thời điểm bạn đồng ý Điều khoản và Chính sách này. Yêu cầu bị từ chối được xoá ngay.</li>
         <li><b>Dữ liệu cơ sở do bạn nhập:</b> địa điểm, phòng, lịch đặt phòng (kể cả tên khách, ghi chú, số điện thoại khách nếu bạn nhập), thẻ dọn phòng, task, giá phòng, thu chi và các khoản thanh toán của cơ sở, đường dẫn lịch iCal của các sàn.</li>
         <li><b>Tài khoản nhân viên:</b> tên, tên đăng nhập, vai trò và địa điểm được giao do quản trị cơ sở tạo.</li>
         <li><b>Thông báo đẩy (nếu bạn bật):</b> địa chỉ nhận thông báo của trình duyệt, loại thiết bị và tuỳ chọn thông báo.</li>
@@ -44,7 +44,7 @@ function Privacy() {
       <ul>
         <li>Tạo và vận hành tài khoản, đồng bộ dữ liệu cơ sở giữa các thiết bị và giữa các tài khoản của cơ sở.</li>
         <li>Hiển thị lịch, thẻ dọn phòng, task, tài chính; gửi nhắc việc và thông báo trả/nhận phòng khi bạn bật.</li>
-        <li>Xét duyệt yêu cầu dùng thử, liên hệ qua Zalo để kích hoạt, gia hạn và hỗ trợ khách hàng.</li>
+        <li>Xét duyệt yêu cầu đăng ký, liên hệ qua Zalo để kích hoạt và hỗ trợ khách hàng.</li>
         <li>Bảo mật hệ thống, chống lạm dụng.</li>
       </ul>
       <p>Chúng tôi không bán dữ liệu cá nhân và không dùng dữ liệu của bạn để quảng cáo cho bên thứ ba.</p>
@@ -111,11 +111,11 @@ function Terms() {
       <h2>3. Dữ liệu của bạn</h2>
       <p>Dữ liệu bạn nhập thuộc về bạn. Bạn cấp cho Hostexa quyền lưu trữ và xử lý dữ liệu đó chỉ để cung cấp dịch vụ. Với dữ liệu cá nhân của khách lưu trú, bạn tự bảo đảm có căn cứ hợp pháp để thu thập và sử dụng (xem Chính sách bảo mật, mục 3). Bạn nên xuất dữ liệu sao lưu định kỳ.</p>
 
-      <h2>4. Dùng thử</h2>
+      <h2>4. Gói Miễn phí</h2>
       <ul>
-        <li>Hostexa đang trong giai đoạn dùng thử, <b>chưa thu phí</b>. Bạn gửi yêu cầu dùng thử (họ tên, số điện thoại Zalo, mật khẩu tự đặt); tài khoản chỉ hoạt động sau khi được duyệt.</li>
-        <li>Thời gian dùng thử 30 ngày kể từ khi được duyệt, giới hạn số phòng, địa điểm và nhân viên như hiển thị trong ứng dụng. Có thể được gia hạn khi bạn liên hệ hỗ trợ.</li>
-        <li>Hết thời gian dùng thử, tài khoản chuyển sang chế độ chỉ xem; dữ liệu vẫn được giữ cho tới khi bạn xoá tài khoản.</li>
+        <li>Hostexa hiện cung cấp gói <b>Miễn phí</b>, <b>không thu phí và không giới hạn thời gian</b>. Bạn gửi yêu cầu đăng ký (họ tên, số điện thoại Zalo, mật khẩu tự đặt); tài khoản chỉ hoạt động sau khi được duyệt.</li>
+        <li>Gói Miễn phí giới hạn số phòng, địa điểm, nhân viên, số lịch đồng bộ và chu kỳ tự đồng bộ như hiển thị trong ứng dụng. Cần mở thêm, bạn liên hệ hỗ trợ.</li>
+        <li>Dữ liệu được giữ cho tới khi bạn xoá tài khoản.</li>
         <li>Khi Hostexa bắt đầu thu phí, chúng tôi sẽ thông báo trước bảng giá và điều kiện; bạn được chọn tiếp tục hoặc ngừng sử dụng, không tự động bị tính tiền.</li>
       </ul>
 
@@ -123,7 +123,7 @@ function Terms() {
       <p>Lịch, giá hay dữ liệu lấy từ các sàn (Airbnb, Booking.com, Agoda…) có thể chậm, thiếu hoặc sai khác với sàn. Bạn cần đối chiếu trước khi ra quyết định. Hostexa không chịu trách nhiệm với thiệt hại do dữ liệu từ bên thứ ba.</p>
 
       <h2>6. Hoạt động liên tục và giới hạn trách nhiệm</h2>
-      <p>Chúng tôi cố gắng giữ dịch vụ hoạt động ổn định nhưng không cam kết không gián đoạn. Trong phạm vi pháp luật cho phép, trong giai đoạn dùng thử miễn phí Hostexa không bồi thường thiệt hại gián tiếp phát sinh từ việc sử dụng dịch vụ. Điều khoản này không loại trừ các quyền mà pháp luật bảo vệ người tiêu dùng đã bảo đảm cho bạn.</p>
+      <p>Chúng tôi cố gắng giữ dịch vụ hoạt động ổn định nhưng không cam kết không gián đoạn. Trong phạm vi pháp luật cho phép, với gói Miễn phí, Hostexa không bồi thường thiệt hại gián tiếp phát sinh từ việc sử dụng dịch vụ. Điều khoản này không loại trừ các quyền mà pháp luật bảo vệ người tiêu dùng đã bảo đảm cho bạn.</p>
 
       <h2>7. Tạm khoá và chấm dứt</h2>
       <p>Chúng tôi có thể tạm khoá tài khoản vi phạm điều khoản và sẽ thông báo lý do. Bạn có thể xoá tài khoản bất cứ lúc nào (Cơ sở → Tài khoản → Xoá tài khoản); dữ liệu bị xoá theo Chính sách bảo mật, mục 7.</p>

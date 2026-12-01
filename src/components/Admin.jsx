@@ -26,12 +26,12 @@ import { PRIMARY_DOMAIN } from '../../site.config.js';
 const zaloOf = (phone) => `https://zalo.me/${String(phone || '').replace(/\D/g, '')}`;
 const prettyPhone = (p) => String(p || '').replace(/^(\d{4})(\d{3})(\d+)$/, '$1 $2 $3');
 
-/** Yêu cầu dùng thử chờ duyệt: Duyệt -> tạo cơ sở dùng thử (TRIAL.days ngày) + tài khoản bằng mật khẩu người dùng đã đặt */
+/** Yêu cầu đăng ký chờ duyệt: Duyệt -> tạo cơ sở gói Miễn phí (không thời hạn) + tài khoản bằng mật khẩu người dùng đã đặt */
 function TrialRequests({ list, act, busy, onApproved }) {
   if (!list?.length) return null;
   return (
     <section className="admin-ws trial-req">
-      <div className="admin-ws-head"><div><b>Yêu cầu dùng thử ({list.length})</b><small>Duyệt để kích hoạt {TRIAL.days} ngày dùng thử</small></div></div>
+      <div className="admin-ws-head"><div><b>Yêu cầu đăng ký ({list.length})</b><small>Duyệt để kích hoạt gói Miễn phí</small></div></div>
       {list.map((r) => (
         <div key={r.id} className="req-row">
           <div className="acc-main">
@@ -51,7 +51,7 @@ function TrialRequests({ list, act, busy, onApproved }) {
 /** Vừa duyệt: nhắn Zalo báo người dùng (lời nhắn copy sẵn) */
 function ApprovedCard({ data, onClose }) {
   if (!data) return null;
-  const msg = `Chào ${data.name}, tài khoản dùng thử Hostexa của bạn đã được kích hoạt (${TRIAL.days} ngày).\nĐăng nhập tại https://${PRIMARY_DOMAIN} bằng số điện thoại ${data.phone} và mật khẩu bạn đã đặt khi đăng ký.`;
+  const msg = `Chào ${data.name}, tài khoản Hostexa miễn phí của bạn đã được kích hoạt.\nĐăng nhập tại https://${PRIMARY_DOMAIN} bằng số điện thoại ${data.phone} và mật khẩu bạn đã đặt khi đăng ký.`;
   return (
     <div className="approved-card">
       <span><CheckCircle2 size={18} /> Đã kích hoạt <b>{data.workspace?.name}</b> cho {data.name}</span>
@@ -116,7 +116,7 @@ function PlanRow({ w, act, busy }) {
   const state = exp ? 'bad' : id === 'trial' ? 'trial' : 'pro';
   const setPlan = (plan) => {
     if (plan === id && !legacy) return;
-    const txt = plan === 'trial' ? `Chuyển "${w.name}" về dùng thử (${TRIAL.days} ngày, tối đa ${TRIAL.maxRooms} phòng, 1 địa điểm)?`
+    const txt = plan === 'trial' ? `Chuyển "${w.name}" về gói Miễn phí (không hạn, tối đa ${TRIAL.maxRooms} phòng, ${TRIAL.maxLocations} địa điểm, ${TRIAL.maxCalendars} lịch đồng bộ)?`
       : plan === 'vip' ? `Đặt "${w.name}" là VIP (đủ tính năng, không giới hạn, có giá tự động từ sàn)?`
         : `Đổi "${w.name}" sang gói ${PLANS[plan].name}?${!w.paidUntil ? ' Hạn dùng đầu tiên: 1 tháng.' : ''}`;
     if (confirm(txt)) act('set-plan', { id: w.id, plan });
@@ -126,7 +126,7 @@ function PlanRow({ w, act, busy }) {
       <span className="plan-tag">
         {P.name}{legacy ? ' (mặc định)' : ''}
         {exp ? ' · hết hạn' : left != null ? ` · còn ${left} ngày` : ''}
-        {ends ? ` · tới ${new Date(ends).toLocaleDateString('vi-VN')}` : (paid || id === 'vip' ? ' · không hạn' : '')}
+        {ends ? ` · tới ${new Date(ends).toLocaleDateString('vi-VN')}` : (paid || id === 'vip' || id === 'trial' ? ' · không hạn' : '')}
       </span>
       {w.contact && <span className="plan-contact">{w.contact.name} · <a href={`tel:${w.contact.phone}`}>{w.contact.phone}</a>{w.signupAt ? ` · đăng ký ${new Date(w.signupAt).toLocaleDateString('vi-VN')}` : ''}</span>}
       <label className="plan-pick">
@@ -137,7 +137,6 @@ function PlanRow({ w, act, busy }) {
         </select>
       </label>
       <span className="row gap8 wrap">
-        {id === 'trial' && <button className="btn tiny" disabled={busy} onClick={() => act('extend-trial', { id: w.id, days: TRIAL.days })}>Gia hạn dùng thử {TRIAL.days} ngày</button>}
         {paid && !legacy && COMBOS.map((c) => (
           <button key={c.months} className="btn tiny" disabled={busy}
             onClick={() => { if (confirm(`Gia hạn "${w.name}" gói ${P.name} thêm ${c.months} tháng – đã nhận ${fmtVND(comboPrice(id, c.months))}?`)) act('extend-paid', { id: w.id, months: c.months }); }}>

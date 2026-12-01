@@ -7,7 +7,7 @@ import { fmtVND } from '../lib/money.js';
 import { Sheet } from './ui.jsx';
 
 const ZALO = (import.meta.env?.VITE_UPGRADE_ZALO || UPGRADE_ZALO || '').replace(/\D/g, '');
-/** Hiện gói trả phí / giá cho người dùng (giai đoạn demo dùng thử: ẩn) */
+/** Hiện gói trả phí / giá cho người dùng (giai đoạn miễn phí: ẩn) */
 export const SHOW = SHOW_PLANS || import.meta.env?.VITE_SHOW_PLANS === '1';
 
 /** Mở hộp "Nâng cấp / gia hạn gói" từ bất cứ đâu */
@@ -49,7 +49,7 @@ export function UpgradeHost() {
     : (plan?.trial ? 'Chọn gói Hostexa' : 'Gia hạn / đổi gói');
   const status = plan?.expired
     ? `Gói ${plan.name} đã hết hạn – dữ liệu đang ở chế độ chỉ xem.`
-    : plan?.trial ? `Bạn đang dùng thử, còn ${plan.daysLeft} ngày.`
+    : plan?.trial ? 'Bạn đang dùng gói Miễn phí.'
       : plan?.ends ? `Gói ${plan.name} dùng tới ${new Date(plan.ends).toLocaleDateString('vi-VN')}.` : '';
   return (
     <Sheet open onClose={() => setFeature(undefined)} title="Gói Hostexa"
@@ -100,18 +100,18 @@ export function UpgradeHost() {
 }
 
 /**
- * Giai đoạn demo dùng thử (không hiện gói / giá): chỉ báo giới hạn hiện tại và mở Zalo hỗ trợ
- * (gia hạn dùng thử, cần thêm phòng / địa điểm / nhân viên, hoặc tính năng chưa mở).
+ * Giai đoạn miễn phí (không hiện gói / giá): chỉ báo giới hạn hiện tại và mở Zalo hỗ trợ
+ * (cần thêm phòng / địa điểm / nhân viên / lịch, hoặc tính năng chưa mở).
  */
 function ContactSheet({ feature, workspace, plan, onClose }) {
-  const need = feature === 'ota' ? `${PRO_FEATURES.ota} chưa mở trong giai đoạn dùng thử`
-    : ['rooms', 'locations', 'members'].includes(feature) ? `${PRO_FEATURES[feature]}: đã đạt giới hạn dùng thử`
-      : PRO_FEATURES[feature] ? `${PRO_FEATURES[feature]}` : plan?.expired ? 'Gia hạn dùng thử' : 'Hostexa đang trong giai đoạn dùng thử';
-  const status = plan?.expired ? 'Thời gian dùng thử đã hết – dữ liệu đang ở chế độ chỉ xem.'
-    : plan?.trial ? `Bạn đang dùng thử miễn phí, còn ${plan.daysLeft} ngày.` : '';
-  const msg = `Xin chào, tôi cần hỗ trợ Hostexa${plan?.expired ? ' (gia hạn dùng thử)' : ''}${PRO_FEATURES[feature] ? ` – ${PRO_FEATURES[feature].toLowerCase()}` : ''} cho cơ sở "${workspace?.name || ''}".`;
+  const need = feature === 'ota' ? `${PRO_FEATURES.ota} chưa mở ở gói Miễn phí`
+    : ['rooms', 'locations', 'members', 'calendars'].includes(feature) ? `${PRO_FEATURES[feature]}: đã đạt giới hạn gói Miễn phí`
+      : PRO_FEATURES[feature] ? `${PRO_FEATURES[feature]}` : plan?.expired ? 'Gia hạn sử dụng' : 'Hostexa đang mở gói Miễn phí';
+  const status = plan?.expired ? 'Tài khoản đã hết hạn – dữ liệu đang ở chế độ chỉ xem.'
+    : plan?.trial ? 'Bạn đang dùng gói Miễn phí, không giới hạn thời gian.' : '';
+  const msg = `Xin chào, tôi cần hỗ trợ Hostexa${plan?.expired ? ' (gia hạn)' : ''}${PRO_FEATURES[feature] ? ` – ${PRO_FEATURES[feature].toLowerCase()}` : ''} cho cơ sở "${workspace?.name || ''}".`;
   return (
-    <Sheet open onClose={onClose} title="Hostexa dùng thử"
+    <Sheet open onClose={onClose} title="Hostexa miễn phí"
       footer={ZALO
         ? <a className="btn primary block" href={`https://zalo.me/${ZALO}`} target="_blank" rel="noopener" onClick={() => navigator.clipboard?.writeText(msg).catch(() => {})}>Nhắn Zalo hỗ trợ</a>
         : <button className="btn primary block" onClick={onClose}>Đã hiểu</button>}>
@@ -121,9 +121,9 @@ function ContactSheet({ feature, workspace, plan, onClose }) {
         {status && <p>{status}</p>}
       </div>
       {plan?.limits && (
-        <p className="tiny muted">Giới hạn dùng thử: {lim(plan.limits.maxRooms, 'phòng')} · {lim(plan.limits.maxLocations, 'địa điểm')} · {lim(plan.limits.maxMembers, 'nhân viên')}.</p>
+        <p className="tiny muted">Giới hạn gói Miễn phí: {lim(plan.limits.maxRooms, 'phòng')} · {lim(plan.limits.maxLocations, 'địa điểm')} · {lim(plan.limits.maxMembers, 'nhân viên')} · {lim(plan.limits.maxCalendars, 'lịch đồng bộ')} · tự đồng bộ mỗi {plan.limits.syncMin} phút.</p>
       )}
-      <p className="tiny muted">Hostexa đang cho dùng thử miễn phí, chưa bán gói trả phí. Cần gia hạn, thêm phòng hoặc góp ý, hãy nhắn Zalo hỗ trợ{ZALO ? ' – lời nhắn đã được copy sẵn, chỉ cần dán và gửi' : ''}.</p>
+      <p className="tiny muted">Hostexa đang cho dùng miễn phí, chưa bán gói trả phí. Cần thêm phòng hoặc góp ý, hãy nhắn Zalo hỗ trợ{ZALO ? ' – lời nhắn đã được copy sẵn, chỉ cần dán và gửi' : ''}.</p>
     </Sheet>
   );
 }

@@ -10,7 +10,7 @@ import { openUpgrade, SHOW } from './Upgrade.jsx';
 import { useMembers } from '../lib/members.js';
 import { Lock, Copy, Trash2, Plus } from '../lib/icons.jsx';
 
-/** Admin cơ sở tự thêm / xoá nhân viên dọn phòng, tối đa theo gói (dùng thử 1, Cơ bản 2, Nâng cao 5, Cao cấp 10, VIP không giới hạn) */
+/** Admin cơ sở tự thêm / xoá nhân viên dọn phòng, tối đa theo gói (Miễn phí 2, Cơ bản 2, Nâng cao 5, Cao cấp 10, VIP không giới hạn) */
 /** Chọn địa điểm được giao cho nhân viên: "Tất cả" hoặc một / nhiều địa điểm (chỉ hiện khi cơ sở có > 1 địa điểm) */
 export function LocPick({ value, locations, onChange }) {
   const all = !value.length;
@@ -107,8 +107,8 @@ function PlanPill({ plan }) {
   const soon = plan.daysLeft != null && plan.daysLeft <= 5;
   const end = plan.ends ? new Date(plan.ends).toLocaleDateString('vi-VN') : '';
   let text;
-  if (plan.expired) text = plan.trial ? 'Hết hạn dùng thử – chỉ xem' : !SHOW ? `Đã hết hạn ${end} – chỉ xem` : `Gói ${plan.name} đã hết hạn ${end} – chỉ xem`;
-  else if (plan.trial) text = `Dùng thử · còn ${plan.daysLeft} ngày`;
+  if (plan.expired) text = plan.trial ? 'Đã khoá – chỉ xem' : !SHOW ? `Đã hết hạn ${end} – chỉ xem` : `Gói ${plan.name} đã hết hạn ${end} – chỉ xem`;
+  else if (plan.trial) text = `Miễn phí · tối đa ${plan.limits.maxRooms} phòng, ${plan.limits.maxCalendars} lịch`;
   else if (plan.vip) text = SHOW ? 'Tài khoản VIP · đủ tính năng' : 'Hostexa · đủ tính năng';
   else if (!SHOW) text = `Hostexa${end ? ` · dùng tới ${end}` : ' · đang hoạt động'}${soon ? ` (còn ${plan.daysLeft} ngày)` : ''}`; // giai đoạn demo: không hiện tên gói
   else text = `Gói ${plan.name}${end ? ` · dùng tới ${end}` : ''}${soon ? ` (còn ${plan.daysLeft} ngày)` : ''}`;
@@ -116,7 +116,7 @@ function PlanPill({ plan }) {
   return (
     <button className={`trial-pill ${plan.expired ? 'bad' : ''} ${!plan.trial && !plan.expired ? 'paid' : ''} ${soon && !plan.expired ? 'soon' : ''}`}
       onClick={() => !plan.vip && openUpgrade(null)} disabled={plan.vip}>
-      {plan.trial || plan.expired ? <Lock size={14} /> : <CheckCircle2 size={14} />} {text}{cta && <> · <b>{cta}</b></>}
+      {plan.expired || (plan.trial && SHOW) ? <Lock size={14} /> : <CheckCircle2 size={14} />} {text}{cta && <> · <b>{cta}</b></>}
     </button>
   );
 }
@@ -229,7 +229,7 @@ export function AccountCard() {
   const [pw, setPw] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [del, setDel] = useState(false);
-  // chủ hệ thống: số yêu cầu dùng thử đang chờ duyệt (hiện trên nút Quản lý tài khoản)
+  // chủ hệ thống: số yêu cầu đăng ký đang chờ duyệt (hiện trên nút Quản lý tài khoản)
   const [pending, setPending] = useState(0);
   const loadPending = () => { if (s.role === 'owner') s.call('/api/admin').then((r) => setPending(r.requests?.length || 0)).catch(() => {}); };
   useEffect(loadPending, [s.role]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -267,7 +267,7 @@ export function AccountCard() {
       {s.role !== 'demo' && s.workspace && <PlanPill plan={s.plan} />}
       {!s.plan.expired && (s.user?.role === 'admin' || (s.role === 'owner' && s.workspace)) && <PlanMembers />}
       <SyncStatus />
-      <p className="tiny muted">Tự đồng bộ mỗi 15 phút, khi mở app, khi chuyển app xuống nền và ngay sau khi bạn sửa.</p>
+      <p className="tiny muted">Tự đồng bộ mỗi {s.plan.limits.syncMin || 15} phút, khi mở app, khi chuyển app xuống nền và ngay sau khi bạn sửa.</p>
       <div className="row gap8 wrap">
         <button className="btn tiny" onClick={() => cloud.syncNow()} disabled={cloud.status === 'syncing'}><RefreshCw size={14} className={cloud.status === 'syncing' ? 'spin' : ''} /> Đồng bộ ngay</button>
         {s.workspaces.length > 1 && <button className="btn tiny" onClick={() => s.selectWs(null)}><ArrowLeftRight size={14} /> Đổi cơ sở</button>}

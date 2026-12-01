@@ -16,7 +16,7 @@ export default function WorkspacePicker() {
   const [err, setErr] = useState('');
   const [cred, setCred] = useState(null);
   const [adminOpen, setAdminOpen] = useState(false);
-  // yêu cầu dùng thử đang chờ chủ hệ thống duyệt
+  // yêu cầu đăng ký đang chờ chủ hệ thống duyệt
   const [pending, setPending] = useState([]);
   const loadPending = () => { if (role === 'owner') call('/api/admin').then((r) => setPending(r.requests || [])).catch(() => {}); };
   useEffect(loadPending, [role]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -46,7 +46,7 @@ export default function WorkspacePicker() {
       {pending.length > 0 && (
         <button className="req-banner rise" style={{ '--i': 3 }} onClick={() => setAdminOpen(true)}>
           <Users size={20} />
-          <span><b>{pending.length} yêu cầu dùng thử chờ duyệt</b><small>{pending.slice(0, 3).map((r) => r.name).join(', ')}{pending.length > 3 ? '…' : ''} · bấm để duyệt</small></span>
+          <span><b>{pending.length} yêu cầu đăng ký chờ duyệt</b><small>{pending.slice(0, 3).map((r) => r.name).join(', ')}{pending.length > 3 ? '…' : ''} · bấm để duyệt</small></span>
           <ChevronRight size={18} />
         </button>
       )}
