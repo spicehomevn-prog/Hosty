@@ -27,6 +27,7 @@ export function coveredByDirect(start, end, list) {
 
 /**
  * Gộp tất cả đặt phòng từ iCal + nhập tay, loại trùng giữa các sàn.
+ * Sự kiện tên chung chung của sàn mặc định là đặt phòng thật (chủ tự đánh dấu khoá phòng nếu là ngày chặn).
  * Đặt phòng trực tiếp được Hostexa xuất lên các sàn; sàn chặn ngày rồi trả ngược về trong iCal của nó
  * ("Airbnb (Not available)", Booking.com "CLOSED - Not available"). Những sự kiện đó nằm trọn trong
  * đặt phòng trực tiếp của cùng phòng -> ẩn, để không hiện trùng và không tính 2 lần.
@@ -34,19 +35,33 @@ export function coveredByDirect(start, end, list) {
 export function getBookings(state) {
   const manualByRoom = {};
   for (const m of state.manual) (manualByRoom[m.roomId] ||= []).push(m);
+  // Tên chung chung ("Airbnb (Not available)", "CLOSED - Not available", trống…): sàn không cho biết là khách hay ngày chặn.
+  // Mặc định coi là ĐẶT PHÒNG THẬT; chỉ khoá khi chủ bấm "Đánh dấu là khoá phòng" (overrides[id].blocked = true).
+  const generic = (e) => !e.summary || isBlockEvent(e.summary) || GENERIC.test(e.summary);
+  // đặt phòng có tên thật của từng phòng (để nhận ra bản chép ngày chặn của sàn khác)
+  const namedByRoom = {};
+  for (const cal of state.calendars) {
+    for (const e of state.events[cal.id] || []) {
+      if (generic(e)) continue;
+      (namedByRoom[cal.roomId] ||= []).push({ start: e.start, end: e.end, cal: cal.id });
+    }
+  }
   const raw = [];
   for (const cal of state.calendars) {
     for (const e of state.events[cal.id] || []) {
       const id = `${cal.id}:${e.uid || e.start}`;
       const ov = state.overrides[id] || {};
-      const blocked = ov.blocked ?? isBlockEvent(e.summary);
-      const echo = ov.blocked !== false && (blocked || GENERIC.test(e.summary || '')) && coveredByDirect(e.start, e.end, manualByRoom[cal.roomId]);
+      const blocked = ov.blocked === true;
+      const isGeneric = generic(e);
+      // bản chép: ngày chặn chung chung nằm trọn trong đặt phòng trực tiếp, hoặc trong đặt phòng có tên của sàn khác cùng phòng
+      const echo = ov.blocked !== false && isGeneric && (coveredByDirect(e.start, e.end, manualByRoom[cal.roomId])
+        || coveredByDirect(e.start, e.end, (namedByRoom[cal.roomId] || []).filter((n) => n.cal !== cal.id)));
       if (echo) continue;
       raw.push({
         id, roomId: cal.roomId, calendarId: cal.id, platform: cal.platform || 'Khác',
         start: e.start, end: e.end, summary: e.summary || '', description: e.description || '',
         checkIn: cal.checkIn || '14:00', checkOut: cal.checkOut || '12:00',
-        blocked, source: 'ical',
+        blocked, source: 'ical', ...(isGeneric ? { generic: true } : {}),
       });
     }
   }
@@ -54,7 +69,7 @@ export function getBookings(state) {
     raw.push({ ...m, summary: m.guest || 'Khách đặt trực tiếp', description: m.note || '', blocked: false, source: 'manual', platform: m.platform || 'Trực tiếp' });
   }
   // loại trùng: cùng phòng + cùng ngày -> ưu tiên đặt phòng thật hơn lịch khoá, đặt phòng trực tiếp hơn iCal
-  const rank = (b) => (b.blocked ? 2 : 0) + (b.source === 'manual' ? 0 : 1);
+  const rank = (b) => (b.blocked ? 2 : 0) + (b.source === 'manual' ? 0 : 1) + (b.generic ? 0.5 : 0); // tên thật hơn tên chung chung
   raw.sort((a, b) => rank(a) - rank(b));
   const seen = new Set();
   const out = [];

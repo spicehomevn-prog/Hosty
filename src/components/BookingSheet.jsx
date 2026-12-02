@@ -62,6 +62,13 @@ function BookingDetail({ b, onClose }) {
           <div><Moon size={16} /><span>Số đêm</span><b>{nights} đêm</b></div>
         </div>
       )}
+      {b.source === 'ical' && (b.generic || b.blocked) && (
+        <div className="bk-generic" role="note">
+          {b.blocked
+            ? <><b>Bạn đã đánh dấu khoá phòng</b><span>Không tính công suất, không tạo thẻ dọn, không tính doanh thu{b.summary ? `. Sàn gửi về: «${b.summary}»` : ''}.</span></>
+            : <><b>Sàn gửi về: «{b.summary || 'không có tên'}»</b><span>Hostexa tính là <b>đặt phòng thật</b>: có công suất, thẻ dọn và doanh thu ước tính. Nếu đây là ngày bạn tự chặn (không có khách), bấm <b>Đánh dấu là khoá phòng</b> ở dưới.</span></>}
+        </div>
+      )}
       {finance && !b.blocked && <PriceBlock b={b} finance={finance} onEdit={() => (b.source === 'manual' ? setEdit(true) : setPriceOpen(true))} />}
       {!finance && !b.blocked && finLocked && <LockedRow feature="finance" title="Giá & thanh toán" sub="Giá phòng, phí sàn, đặt cọc, còn phải thu" />}
       {priceOpen && <PriceSheet b={b} onClose={() => setPriceOpen(false)} />}

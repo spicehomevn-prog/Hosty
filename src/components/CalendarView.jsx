@@ -141,7 +141,7 @@ function WeekTimeline({ start, rooms, bookings, hourly = [], selected, onSelect,
                     <div key={d} className={`wcol ${d === selected ? 'sel' : ''} ${d === today ? 'today' : ''}`} style={{ left: pct(i), width: pct(1) }} onClick={() => onSelect(d)} />
                   ))}
                   {segs.map((sg) => (
-                    <Bar key={sg.b.id} sg={sg} label={sg.b.source === 'manual' ? sg.b.summary : sg.b.platform} top={6 + sg.lane * 30} onClick={onBooking} />
+                    <Bar key={sg.b.id} sg={sg} label={sg.b.source === 'manual' ? sg.b.summary : sg.b.blocked ? `Khoá · ${sg.b.platform}` : sg.b.platform} top={6 + sg.lane * 30} onClick={onBooking} />
                   ))}
                   {hourDays.map((list, i) => list.length > 0 && (
                     <button key={days[i]} type="button" className="hour-chip" style={{ left: `calc(${pct(i)} + 2px)`, width: `calc(${pct(1)} - 4px)`, top: 6 + Math.max(1, lanes) * 30 }}

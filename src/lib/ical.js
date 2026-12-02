@@ -51,10 +51,9 @@ export function parseICS(text) {
   return events;
 }
 
-/** Sự kiện "khoá phòng" (không phải đặt phòng thật) của các sàn */
-// Airbnb: "Airbnb (Not available)" = ngày bị chặn / lịch nhập từ sàn khác.
-// Booking.com dùng "CLOSED - Not available" cho cả đặt phòng thật nên vẫn tính là đặt phòng
-// (có thể đánh dấu "khoá phòng" thủ công trong chi tiết đặt phòng).
+/** Sự kiện tên kiểu "ngày chặn" của các sàn (Airbnb "Airbnb (Not available)", "Not available", "Blocked"…).
+ *  Trong app KHÔNG tự coi là khoá phòng nữa (mặc định là đặt phòng thật, chủ tự đánh dấu khoá);
+ *  chỉ dùng để nhận ra bản chép ngày chặn (derive.js getBookings, api/ical-out.js). */
 export const isBlockEvent = (summary = '') =>
   /^\s*(airbnb\s*)?\(not available\)\s*$|^\s*(blocked|not available|unavailable|không khả dụng)\s*$/i.test(summary);
 
