@@ -1753,3 +1753,5 @@ input.switch:checked::after { transform: translateX(18px); }
 .dl-now::before { display: none; }
 .dl-head + .dl-row .dl-now::before { display: block; }
 .dayline-scroll { scroll-behavior: auto; }
+.price-gap { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: #FFF4DC; border: 1px solid #F3CF7A; color: #7A4E00; font-size: 13.5px; line-height: 1.35; }
+.price-gap b { color: #6B4200; }

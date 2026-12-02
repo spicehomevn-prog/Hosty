@@ -7,7 +7,7 @@ import { todayKey, addDays, diffDays, longDate } from '../lib/dates.js';
 import { Sheet, Field, toast, MoneyInput, DiscountInput } from './ui.jsx';
 import { can } from '../lib/perm.js';
 import { useFinance } from '../lib/finance.jsx';
-import { bookingPrice, SOURCE_LABEL, feePct, applyDiscount, directEstimate } from '../lib/fin.js';
+import { bookingPrice, SOURCE_LABEL, feePct, applyDiscount, directEstimate, directNights } from '../lib/fin.js';
 import { dm as dmShort, toKey } from '../lib/dates.js';
 import { fmtVND } from '../lib/money.js';
 import { PriceSheet } from './FinanceSheets.jsx';
@@ -241,6 +241,9 @@ function ManualForm({ data, onClose }) {
   const suggest = !redated ? null
     : (f.platform === 'Trực tiếp' && directEstimate(finance?.fin, f.roomId, f.start, f.end)) || (oldBase ? Math.round((oldBase * newN) / oldN) : null);
   const priceOk = !needPrice || (price != null && price > 0);
+  // bảng giá Trực tiếp thiếu giá một số đêm -> giá không tự điền; nhắc nhập TỔNG tiền cả kỳ ở (hay bị gõ nhầm giá 1 đêm)
+  const dn = !hourly && needPrice && f.platform === 'Trực tiếp' ? directNights(finance.fin, f.roomId, f.start, f.end) : null;
+  const gap = dn && dn.nights > 0 && dn.missing.length > 0 ? dn : null;
   const valid = f.roomId && f.start && f.end && (hourly ? hoursOf(f) > 0 : f.end > f.start) && priceOk;
   const save = () => {
     if (!valid) return;
@@ -287,11 +290,17 @@ function ManualForm({ data, onClose }) {
       {!needPrice && finLocked && <LockedRow feature="finance" title="Giá & thanh toán" sub="Giá phòng, giảm giá, dịch vụ, đặt cọc, còn phải thu" />}
       {needPrice && (
         <>
-        <Field label={<>Giá phòng (trước giảm giá) <em className="req">*</em></>} hint={!priceOk ? null : `${hourly ? `${f.combo === 'night' ? 'Qua đêm' : `${hoursOf(f)} giờ`} · ` : diffDays(f.start, f.end) > 0 ? `${diffDays(f.start, f.end)} đêm · ` : ''}${f.platform !== 'Trực tiếp' ? `phí sàn ${feePct(finance.fin, f.platform)}%` : 'không mất phí sàn'}`}>
+        <Field label={<>Giá phòng ({!hourly && diffDays(f.start, f.end) > 1 ? `tổng ${diffDays(f.start, f.end)} đêm, ` : ''}trước giảm giá) <em className="req">*</em></>} hint={!priceOk ? null : `${hourly ? `${f.combo === 'night' ? 'Qua đêm' : `${hoursOf(f)} giờ`} · ` : diffDays(f.start, f.end) > 0 ? `${diffDays(f.start, f.end)} đêm · ` : ''}${f.platform !== 'Trực tiếp' ? `phí sàn ${feePct(finance.fin, f.platform)}%` : 'không mất phí sàn'}`}>
           <MoneyInput value={price} onChange={typePrice} placeholder="VD: 1.200.000" invalid={!priceOk} />
           {auto && est != null && <span className="tiny muted auto-note">{hourly ? `Tự điền theo bảng giá giờ (${hourEst?.label}) · sửa được` : 'Tự điền theo bảng giá Trực tiếp · sửa được'}</span>}
           {hourly && est == null && <span className="tiny muted auto-note">Chưa có bảng giá giờ cho phòng này (Tài chính → Bảng giá → Giá theo giờ)</span>}
           {!priceOk && <span className="field-error">Bắt buộc nhập giá phòng để tạo đặt phòng</span>}
+          {gap && (
+            <div className="price-gap" role="note">
+              <b>Bảng giá Trực tiếp thiếu giá {gap.missing.length === gap.nights ? `cả ${gap.nights} đêm` : `đêm ${gap.missing.map((d) => dmShort(d)).join(', ')}`}</b>
+              <span>{gap.priced.length ? `Bảng giá có ${gap.priced.length}/${gap.nights} đêm (${fmtVND(gap.sum)}). ` : ''}Nhập <b>tổng tiền {gap.nights} đêm</b>, không phải giá 1 đêm{price > 0 && gap.nights > 1 ? ` (đang là ${fmtVND(Math.round(price / gap.nights))}/đêm)` : ''}. Hoặc điền giá ở Tài chính → Bảng giá phòng → dòng Trực tiếp.</span>
+            </div>
+          )}
         </Field>
         <Field label="Giảm giá (không bắt buộc)"><DiscountInput value={discount} onChange={setDiscount} /></Field>
         {priceOk && price !== pay && <p className="tiny muted pay-note">Đã giảm {fmtVND(price - pay)} · tiền phòng còn {fmtVND(pay)}</p>}

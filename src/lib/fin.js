@@ -81,6 +81,19 @@ export function directEstimate(fin, roomId, start, end) {
   return sum;
 }
 
+/** Giá từng đêm theo bảng giá Trực tiếp -> { nights, priced: [{ day, price }], missing: [day], sum } (để báo bảng giá thiếu đêm) */
+export function directNights(fin, roomId, start, end) {
+  const t = fin?.directRates?.[roomId] || {};
+  const out = { nights: 0, priced: [], missing: [], sum: 0 };
+  if (!start || !end || end <= start) return out;
+  for (let d = start; d < end; d = addDays(d, 1)) {
+    out.nights += 1;
+    const p = Number(t[d]);
+    if (p) { out.priced.push({ day: d, price: p }); out.sum += p; } else out.missing.push(d);
+  }
+  return out;
+}
+
 /** Giảm giá theo số đêm của phòng (cài riêng của phòng, không có thì dùng cài chung '*') */
 export function stayRule(fin, roomId) {
   const own = fin.stayDiscount?.[roomId];
