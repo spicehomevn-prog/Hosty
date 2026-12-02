@@ -307,7 +307,7 @@ export default function CleaningPanel({ api, bookings, locId, from, to, view, an
         <button className="btn grad" onClick={copyAll} disabled={!cards.length}><Copy size={16} /> Copy thẻ</button>
       </div>
 
-      {selected && (
+      {selected && view !== 'day' && (
         <button className="chip on closable" onClick={clearSelected}>
           Đang xem {dm(selected)} · xem cả {view === 'week' ? 'tuần' : 'tháng'} <X size={14} />
         </button>

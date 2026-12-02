@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw, MapPin, Clock } from '../lib/icons.jsx';
 import { useStore } from '../lib/store.jsx';
 import { reducedMotion } from '../lib/motion.js';
@@ -8,6 +8,9 @@ import {
   WD_SHORT, wdShort, monthTitle, dm, timeAgo,
 } from '../lib/dates.js';
 import CleaningPanel from './CleaningPanel.jsx';
+import { at, span, endOf } from '../lib/hourly.js';
+import { useSession } from '../lib/session.jsx';
+import { can } from '../lib/perm.js';
 
 const MAX_LANES = 3;
 
@@ -158,9 +161,95 @@ function WeekTimeline({ start, rooms, bookings, hourly = [], selected, onSelect,
   );
 }
 
+const HOUR_W = 46; // px mỗi giờ trên dòng thời gian ngày
+const hh = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+
+/**
+ * Dòng thời gian 1 ngày (0:00 – 24:00) theo từng phòng: lượt theo giờ, khách qua đêm (trả / nhận / ở qua ngày),
+ * vạch giờ hiện tại. Bấm vào chỗ trống của phòng theo giờ để thêm lượt giờ bắt đầu từ giờ đó.
+ */
+function DayTimeline({ day, rooms, bookings, onBooking, onNew }) {
+  const d0 = at(day, '00:00');
+  const today = todayKey();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t); }, []);
+  const nowMin = day === today ? now.getHours() * 60 + now.getMinutes() : null;
+  const scrollRef = useRef(null);
+  const rows = rooms.map((room) => {
+    const segs = [];
+    for (const b of bookings) {
+      if (b.roomId !== room.id) continue;
+      const [a, z] = span(b);
+      const s1 = Math.max(a, d0); const s2 = Math.min(z, d0 + 1440);
+      if (s2 <= s1) continue;
+      const from = s1 - d0; const to = s2 - d0;
+      let label;
+      if (b.hourly) label = `${b.checkIn}–${b.checkOut}`;
+      else if (a >= d0 && z <= d0 + 1440) label = `${b.checkIn}–${b.checkOut}`;
+      else if (a >= d0) label = `Nhận ${b.checkIn}`;
+      else if (z <= d0 + 1440) label = `Trả ${b.checkOut}`;
+      else label = 'Ở qua ngày';
+      const who = b.blocked ? 'Khoá phòng' : b.source === 'manual' ? (b.summary || b.platform) : b.platform;
+      segs.push({ b, from, to, label, who });
+    }
+    return { room, segs: segs.sort((x, y) => x.from - y.from) };
+  });
+  // cuộn tới giờ đáng xem: giờ hiện tại (hôm nay) hoặc lượt sớm nhất, lùi 1 giờ
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const first = Math.min(...rows.flatMap((r) => r.segs.filter((x) => x.b.hourly || x.from > 0).map((x) => x.from)), 24 * 60);
+    const target = nowMin != null ? nowMin : first < 24 * 60 ? first : 8 * 60;
+    el.scrollLeft = Math.max(0, (target / 60 - 1) * HOUR_W);
+  }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
+  const width = 24 * HOUR_W;
+  const pick = (room, e) => {
+    if (!onNew || !room.hourly) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const m = Math.max(0, Math.min(23 * 60 + 30, Math.floor(((e.clientX - r.left) / HOUR_W) * 2) * 30));
+    onNew(room, hh(m));
+  };
+  return (
+    <div className="dayline">
+      <div className="dayline-scroll" ref={scrollRef}>
+        <div className="dayline-grid" style={{ width: width + 96 }}>
+          <div className="dl-head">
+            <div className="dl-corner" />
+            <div className="dl-hours" style={{ width }}>
+              {Array.from({ length: 24 }, (_, h) => <span key={h} style={{ left: h * HOUR_W }}>{h}h</span>)}
+            </div>
+          </div>
+          {rows.map(({ room, segs }) => (
+            <div key={room.id} className="dl-row">
+              <div className="dl-room" title={room.name}>{room.hourly && <Clock size={11} />}<span>{room.name}</span></div>
+              <div className={`dl-track ${room.hourly && onNew ? 'can-add' : ''}`} style={{ width }} onClick={(e) => pick(room, e)}>
+                {Array.from({ length: 24 }, (_, h) => <i key={h} className={`dl-tick ${h % 6 === 0 ? 'major' : ''}`} style={{ left: h * HOUR_W }} />)}
+                {segs.map(({ b, from, to, label, who }) => (
+                  <button key={b.id} type="button" className={`dl-bar ${b.hourly ? 'hour' : 'night'} ${b.blocked ? 'blocked' : ''} ${from === 0 && to < 1440 ? 'end' : ''}`}
+                    style={{ left: (from / 60) * HOUR_W + 1, width: Math.max(18, ((to - from) / 60) * HOUR_W - 2), '--bc': b.color }}
+                    title={`${label} · ${who}`} onClick={(e) => { e.stopPropagation(); onBooking(b); }}>
+                    <b>{label}</b><small>{who}</small>
+                  </button>
+                ))}
+                {nowMin != null && <i className="dl-now" style={{ left: (nowMin / 60) * HOUR_W }} />}
+              </div>
+            </div>
+          ))}
+          {rooms.length === 0 && <p className="empty">Chưa có phòng nào.</p>}
+        </div>
+      </div>
+      {rooms.some((r) => r.hourly) && onNew && <p className="tiny muted dl-hint">Bấm vào chỗ trống của phòng theo giờ để thêm lượt giờ bắt đầu từ giờ đó.</p>}
+    </div>
+  );
+}
+
 export default function CalendarView({ api, focus }) {
-  const { state, dispatch, sync, syncing } = useStore();
-  const view = state.settings.calView || 'month';
+  const { state, dispatch, sync, syncing, role } = useStore();
+  const { plan } = useSession();
+  // xem theo Ngày (dòng thời gian giờ): gói Theo giờ có phòng bật "Theo giờ"
+  const hasDay = plan.has('hourly') && state.locations.some((l) => l.rooms.some((r) => r.hourly));
+  const view0 = state.settings.calView || 'month';
+  const view = view0 === 'day' && !hasDay ? 'week' : view0;
   const [anchor, setAnchor] = useState(focus.date);
   const [selected, setSelected] = useState(focus.selected);
   const [locId, setLocId] = useState('');
@@ -190,21 +279,24 @@ export default function CalendarView({ api, focus }) {
   const hourly = inRooms.filter((b) => b.hourly);
   const dayHours = selected ? hourly.filter((b) => b.start === selected).sort((a, b) => a.checkIn.localeCompare(b.checkIn)) : [];
 
-  const from = view === 'week' ? startOfWeek(anchor) : startOfMonth(anchor);
-  const to = view === 'week' ? addDays(from, 6) : endOfMonth(anchor);
-  const gridFrom = view === 'week' ? from : startOfWeek(from);
-  const gridTo = view === 'week' ? to : addDays(startOfWeek(to), 6);
+  const from = view === 'day' ? anchor : view === 'week' ? startOfWeek(anchor) : startOfMonth(anchor);
+  const to = view === 'day' ? anchor : view === 'week' ? addDays(from, 6) : endOfMonth(anchor);
+  const gridFrom = view === 'month' ? startOfWeek(from) : from;
+  const gridTo = view === 'month' ? addDays(startOfWeek(to), 6) : to;
 
   const gridCleanings = useMemo(() => getCleanings(state, bookings, gridFrom, gridTo, locId), [state, bookings, gridFrom, gridTo, locId]);
   const cleanDays = new Set(gridCleanings.map((c) => c.date));
   const noteDays = new Set(Object.keys(state.notes));
 
-  const shift = (n) => { setSelected(null); setAnchor(view === 'week' ? addDays(anchor, 7 * n) : addMonths(anchor, n)); };
+  const shift = (n) => { setSelected(null); setAnchor(view === 'day' ? addDays(anchor, n) : view === 'week' ? addDays(anchor, 7 * n) : addMonths(anchor, n)); };
   const setView = (v) => { dispatch({ type: 'SETTINGS', patch: { calView: v } }); if (selected) setAnchor(selected); };
   const onSelect = (d) => setSelected((s) => (s === d ? null : d));
   const goToday = () => { setAnchor(todayKey()); setSelected(todayKey()); };
 
-  const title = view === 'week' ? `${dm(from)} – ${dm(to)}` : monthTitle(anchor);
+  const title = view === 'day' ? `${wdShort(anchor)}, ${dm(anchor)}` : view === 'week' ? `${dm(from)} – ${dm(to)}` : monthTitle(anchor);
+  // hiện theo giờ: phòng theo giờ lên đầu
+  const dayRooms = [...rooms].sort((a, b) => (b.hourly ? 1 : 0) - (a.hourly ? 1 : 0));
+  const newHour = can(role, 'booking') ? (room, time) => api.newBooking({ roomId: room.id, unit: 'hour', start: anchor, checkIn: time, combo: 'custom', hours: 2, ...endOf(anchor, time, 2) }) : null;
   const multiRoom = rooms.length > 1;
   const labelFor = (b) => (multiRoom ? idx[b.roomId]?.room.name || b.platform : b.source === 'manual' ? b.summary : b.platform);
 
@@ -230,6 +322,7 @@ export default function CalendarView({ api, focus }) {
 
         <div className="cal-toolbar">
           <div className="seg" role="tablist">
+            {hasDay && <button role="tab" aria-selected={view === 'day'} className={view === 'day' ? 'on' : ''} onClick={() => { dispatch({ type: 'SETTINGS', patch: { calView: 'day' } }); setAnchor(selected || (anchor.slice(0, 7) === todayKey().slice(0, 7) ? todayKey() : anchor)); setSelected(null); }}>Ngày</button>}
             <button role="tab" aria-selected={view === 'week'} className={view === 'week' ? 'on' : ''} onClick={() => setView('week')}>Tuần</button>
             <button role="tab" aria-selected={view === 'month'} className={view === 'month' ? 'on' : ''} onClick={() => setView('month')}>Tháng</button>
           </div>
@@ -242,14 +335,16 @@ export default function CalendarView({ api, focus }) {
         </div>
 
         <div className="cal-card">
-          {view === 'month' ? (
+          {view === 'day' ? (
+            <DayTimeline key={`d${anchor}${locId}`} day={anchor} rooms={dayRooms} bookings={inRooms} onBooking={api.openBooking} onNew={newHour} />
+          ) : view === 'month' ? (
             <MonthGrid key={`m${anchor.slice(0, 7)}${locId}`} anchor={anchor} bookings={visible} hourly={hourly} selected={selected} onSelect={onSelect} onBooking={api.openBooking} cleanDays={cleanDays} noteDays={noteDays} labelFor={labelFor} />
           ) : (
             <WeekTimeline key={`w${from}${locId}`} start={from} rooms={rooms} bookings={visible} hourly={hourly} selected={selected} onSelect={onSelect} onBooking={api.openBooking} cleanDays={cleanDays} noteDays={noteDays} />
           )}
           <Legend bookings={visible} hourly={hourly.length > 0} />
         </div>
-        {dayHours.length > 0 && (
+        {view !== 'day' && dayHours.length > 0 && (
           <section className="hour-day">
             <h3><Clock size={16} /> Lượt theo giờ · {dm(selected)}</h3>
             {dayHours.map((b) => (
@@ -271,7 +366,7 @@ export default function CalendarView({ api, focus }) {
           to={to}
           view={view}
           anchor={anchor}
-          selected={selected}
+          selected={view === 'day' ? anchor : selected}
           clearSelected={() => setSelected(null)}
           selectDay={(d) => setSelected(d)}
         />

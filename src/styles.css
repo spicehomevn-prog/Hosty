@@ -1721,3 +1721,35 @@ input.switch:checked::after { transform: translateX(18px); }
 .hour-row span { color: var(--ink-2); font-size: 14px; }
 .up-date.hour { background: var(--violet-soft); color: var(--violet-ink); }
 .fin-hour { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; }
+
+/* ---- Lịch theo Ngày: dòng thời gian giờ ---- */
+.dayline { display: flex; flex-direction: column; gap: 6px; }
+.dayline-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
+.dayline-grid { position: relative; }
+.dl-head, .dl-row { display: flex; }
+.dl-corner, .dl-room { position: sticky; left: 0; z-index: 3; flex: none; width: 96px; background: var(--surface); }
+.dl-room { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 2px; font-size: 12.5px; font-weight: 600; color: var(--ink); border-right: 1px solid var(--line); }
+.dl-room span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-room svg { flex: none; color: var(--violet-ink); }
+.dl-hours { position: relative; height: 24px; flex: none; }
+.dl-hours span { position: absolute; top: 4px; transform: translateX(-50%); font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dl-hours span:first-child { transform: none; padding-left: 2px; }
+.dl-row { min-height: 52px; border-top: 1px solid var(--line); }
+.dl-track { position: relative; flex: none; height: 52px; }
+.dl-track.can-add { cursor: copy; }
+.dl-track.can-add:hover { background: color-mix(in srgb, var(--violet-soft) 45%, transparent); }
+.dl-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); opacity: .6; }
+.dl-tick.major { opacity: 1; background: #DCD5EA; }
+.dl-bar { position: absolute; top: 7px; height: 38px; border-radius: 9px; padding: 3px 7px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; overflow: hidden; text-align: left; white-space: nowrap; z-index: 1;
+  background: color-mix(in srgb, var(--bc) 18%, white); border-left: 3px solid var(--bc); color: var(--ink); }
+.dl-bar b { font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.dl-bar small { font-size: 10.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.dl-bar.hour { background: var(--violet-soft); border-left-color: var(--violet-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--violet-ink) 35%, transparent); }
+.dl-bar.blocked { background: repeating-linear-gradient(135deg, #EEEAF4 0 6px, #F7F5FA 6px 12px); border-left-color: #B7B2C6; color: var(--ink-2); }
+.dl-now { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #E5484D; z-index: 2; border-radius: 2px; }
+.dl-now::before { content: ''; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: #E5484D; }
+.dl-hint { margin: 4px 2px 0; }
+.dl-bar.end { align-items: flex-end; text-align: right; } /* khách trả buổi sáng: nhãn "Trả 11:30" sát giờ trả */
+.dl-now::before { display: none; }
+.dl-head + .dl-row .dl-now::before { display: block; }
+.dayline-scroll { scroll-behavior: auto; }
