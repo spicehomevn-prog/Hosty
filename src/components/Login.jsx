@@ -11,7 +11,7 @@ import { POLICY_VERSION } from '../lib/legal.js';
 /** Đăng ký dùng miễn phí: gửi yêu cầu (họ tên, SĐT Zalo, mật khẩu tự đặt) -> chủ hệ thống duyệt rồi mới đăng nhập được */
 function Signup({ onBack, onSent }) {
   const { signup } = useSession();
-  const [f, setF] = useState({ wsName: '', name: '', phone: '', password: '', again: '', hourly: false });
+  const [f, setF] = useState({ wsName: '', name: '', phone: '', password: '', again: '' });
   const [agree, setAgree] = useState(false); // đồng ý Điều khoản + Chính sách bảo mật: không tích sẵn
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -34,7 +34,7 @@ function Signup({ onBack, onSent }) {
     if (!agree) return setErr('Vui lòng tích đồng ý Điều khoản sử dụng và Chính sách bảo mật');
     setBusy(true); setErr('');
     try {
-      const r = await signup({ wsName: f.wsName.trim(), name: f.name.trim(), phone: f.phone, password: f.password, hourly: f.hourly, consent: true, policyVersion: POLICY_VERSION });
+      const r = await signup({ wsName: f.wsName.trim(), name: f.name.trim(), phone: f.phone, password: f.password, consent: true, policyVersion: POLICY_VERSION });
       if (r?.pending) onSent({ name: f.name.trim(), phone: r.phone || f.phone });
     } catch (e2) { setErr(e2.message); setBusy(false); }
   };
@@ -54,14 +54,6 @@ function Signup({ onBack, onSent }) {
         <span className="field-label">Số điện thoại Zalo (dùng để đăng nhập)</span>
         <span className="input-ico"><Bell size={16} /><input className="input" type="tel" inputMode="tel" placeholder="0912 345 678" value={f.phone} onChange={set('phone')} autoComplete="tel" /></span>
       </label>
-      <div className="field">
-        <span className="field-label">Cách cho thuê</span>
-        <div className="seg wide" role="radiogroup" aria-label="Cách cho thuê">
-          <button type="button" role="radio" aria-checked={!f.hourly} className={!f.hourly ? 'on' : ''} onClick={() => setF({ ...f, hourly: false })}>Theo đêm</button>
-          <button type="button" role="radio" aria-checked={f.hourly} className={f.hourly ? 'on' : ''} onClick={() => setF({ ...f, hourly: true })}>Có cho thuê theo giờ</button>
-        </div>
-        {f.hourly && <span className="tiny muted">Gói Theo giờ: đặt phòng theo combo giờ, qua đêm, bảng giá giờ, thẻ dọn sau mỗi lượt.</span>}
-      </div>
       <label className="field">
         <span className="field-label">Mật khẩu</span>
         <span className="input-ico pw"><Lock size={16} />

@@ -6,7 +6,8 @@
 import { addDays } from './dates.js';
 
 export const isHourly = (b) => b?.unit === 'hour';
-export const roomIsHourly = (room) => !!room?.hourly;
+/** Phòng cho thuê theo giờ được: bật sẵn, chỉ tắt khi lưu hourly: false */
+export const roomIsHourly = (room) => !!room && room.hourly !== false;
 
 const toMin = (t) => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 export const fromMin = (n) => {

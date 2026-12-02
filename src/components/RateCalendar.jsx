@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ServicePrices } from './ServicePrices.jsx';
 import { HourRates } from './HourRates.jsx';
+import { roomIsHourly } from '../lib/hourly.js';
 import { useSession } from '../lib/session.jsx';
 import { readRows } from '../lib/report.js';
 import { downloadRateTemplate, parseRateSheet, FORM_PLATFORMS } from '../lib/directPrices.js';
@@ -19,8 +20,8 @@ export function RateCalendar({ onClose, initialRoom, onOpenOta }) {
   const [view, setView] = useState(initialRoom === 'services' ? 'services' : initialRoom === 'hours' ? 'hours' : 'week');
   const { state } = useStore();
   const { plan } = useSession();
-  // gói Theo giờ + có phòng bật "Theo giờ" -> mục Giá theo giờ
-  const hourRooms = plan.has('hourly') && state.locations.some((l) => l.rooms.some((r) => r.hourly));
+  // có phòng bật "Theo giờ" (mặc định mọi phòng) -> mục Giá theo giờ
+  const hourRooms = plan.has('hourly') && state.locations.some((l) => l.rooms.some(roomIsHourly));
   if (view === 'services') return <ServicePrices onClose={onClose} onBack={() => setView('week')} />;
   if (view === 'hours') return <HourRates onClose={onClose} onBack={() => setView('week')} />;
   return view === 'week'

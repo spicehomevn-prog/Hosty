@@ -10,7 +10,7 @@ import {
 import { createAccount, createWorkspace, RESERVED } from './_accounts.js';
 import { cleanLocations } from './_scope.js';
 import { loadRequests, publicRequest, approveRequest, rejectRequest } from './_trials.js';
-import { PLANS, PAID_ALL, COMBOS, comboPrice } from '../src/lib/plan.js';
+import { PLANS, PAID_ALL, COMBOS, comboPrice, planId } from '../src/lib/plan.js';
 
 /** Cộng n tháng (theo lịch, giờ VN) vào mốc ms */
 const addMonthsMs = (t, n) => {
@@ -86,7 +86,7 @@ export default route(async (req, res) => {
       await updateJSON(WORKSPACES, (d) => {
         ws = d.workspaces.find((w) => w.id === b.id);
         if (!ws) throw new HttpError(404, 'Không tìm thấy cơ sở');
-        const plan = PAID_ALL.includes(ws.plan) ? ws.plan : PAID_ALL.includes(b.plan) ? b.plan : null;
+        const plan = PAID_ALL.includes(planId(ws)) ? planId(ws) : PAID_ALL.includes(b.plan) ? b.plan : null;
         if (!plan) throw new HttpError(400, 'Chọn gói Cơ bản / Nâng cao / Cao cấp trước khi gia hạn');
         ws.plan = plan;
         ws.paidUntil = addMonthsMs(Math.max(Date.now(), ws.paidUntil || 0), months);

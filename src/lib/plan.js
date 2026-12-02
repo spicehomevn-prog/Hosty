@@ -5,21 +5,20 @@ const INF = Infinity;
 export const PLANS = {
   // Miễn phí: đủ tính năng như Cơ bản, không thời hạn; giới hạn phòng / lịch iCal / chu kỳ đồng bộ để giữ chi phí máy chủ thấp
   // maxCalendars: số lịch iCal đồng bộ tối đa của cơ sở · syncMin: chu kỳ tự đồng bộ (phút)
-  trial: { id: 'trial', name: 'Miễn phí', price: 0, maxRooms: 5, maxLocations: 1, maxMembers: 2, maxCalendars: 9, syncMin: 30, features: ['finance', 'push', 'rates'] },
-  basic: { id: 'basic', name: 'Cơ bản', price: 65000, maxRooms: 5, maxLocations: 1, maxMembers: 2, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates'] },
-  advanced: { id: 'advanced', name: 'Nâng cao', price: 129000, maxRooms: 15, maxLocations: INF, maxMembers: 5, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates'] },
-  premium: { id: 'premium', name: 'Cao cấp', price: 199000, maxRooms: 30, maxLocations: INF, maxMembers: 10, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates'] },
-  // Theo giờ: như Miễn phí / Nâng cao + cho thuê theo giờ (combo giờ, qua đêm). VIP không có.
-  hourly_free: { id: 'hourly_free', name: 'Theo giờ – Miễn phí', price: 0, maxRooms: 5, maxLocations: 1, maxMembers: 2, maxCalendars: 9, syncMin: 30, features: ['finance', 'push', 'rates', 'hourly'] },
-  hourly_adv: { id: 'hourly_adv', name: 'Theo giờ – Nâng cao', price: 129000, maxRooms: 15, maxLocations: INF, maxMembers: 5, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates', 'hourly'] },
-  vip: { id: 'vip', name: 'VIP', price: 0, maxRooms: INF, maxLocations: INF, maxMembers: INF, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates', 'ota'] },
+  trial: { id: 'trial', name: 'Miễn phí', price: 0, maxRooms: 5, maxLocations: 1, maxMembers: 2, maxCalendars: 9, syncMin: 30, features: ['finance', 'push', 'rates', 'hourly'] },
+  basic: { id: 'basic', name: 'Cơ bản', price: 65000, maxRooms: 5, maxLocations: 1, maxMembers: 2, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates', 'hourly'] },
+  advanced: { id: 'advanced', name: 'Nâng cao', price: 129000, maxRooms: 15, maxLocations: INF, maxMembers: 5, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates', 'hourly'] },
+  premium: { id: 'premium', name: 'Cao cấp', price: 199000, maxRooms: 30, maxLocations: INF, maxMembers: 10, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates', 'hourly'] },
+  vip: { id: 'vip', name: 'VIP', price: 0, maxRooms: INF, maxLocations: INF, maxMembers: INF, maxCalendars: INF, syncMin: 15, features: ['finance', 'push', 'rates', 'ota', 'hourly'] },
 };
 /** Các gói bán (theo thứ tự hiển thị) */
 export const PAID = ['basic', 'advanced', 'premium'];
 /** Mọi gói trả phí (có hạn dùng paidUntil, gia hạn 1 / 3 / 6 tháng) */
-export const PAID_ALL = [...PAID, 'hourly_adv'];
+export const PAID_ALL = PAID;
 /** Gói miễn phí (không hạn, chủ hệ thống duyệt đăng ký) */
-export const FREE = ['trial', 'hourly_free'];
+export const FREE = ['trial'];
+/** Gói cũ đã gộp (cho thuê theo giờ nay có ở mọi gói): cơ sở còn lưu mã cũ dùng gói tương ứng */
+export const ALIAS = { hourly_free: 'trial', hourly_adv: 'advanced' };
 /** Combo trả trước: số tháng + % giảm */
 export const COMBOS = [{ months: 1, off: 0 }, { months: 3, off: 5 }, { months: 6, off: 8 }];
 /** Giá combo (làm tròn tới nghìn) */
@@ -30,7 +29,7 @@ export const comboPrice = (plan, months) => {
 };
 
 /** Mã gói của cơ sở (cơ sở cũ / 'pro' -> Cao cấp) */
-export const planId = (ws) => (ws?.plan && PLANS[ws.plan] ? ws.plan : 'premium');
+export const planId = (ws) => { const p = ALIAS[ws?.plan] || ws?.plan; return p && PLANS[p] ? p : 'premium'; };
 export const planOf = (ws) => PLANS[planId(ws)];
 export const hasFeature = (ws, f) => planOf(ws).features.includes(f);
 
@@ -48,7 +47,7 @@ export const PRO_FEATURES = {
 };
 
 /** Gói miễn phí (Miễn phí hoặc Theo giờ – Miễn phí) */
-export const isTrial = (ws) => FREE.includes(ws?.plan);
+export const isTrial = (ws) => !!ws?.plan && FREE.includes(planId(ws));
 export const isHourlyPlan = (ws) => hasFeature(ws, 'hourly');
 export const isVip = (ws) => ws?.plan === 'vip';
 /** Hạn dùng (ms) của gói: gói trả phí theo paidUntil (thiếu = không hạn); Miễn phí và VIP không hạn (trialEnds cũ bỏ qua) */

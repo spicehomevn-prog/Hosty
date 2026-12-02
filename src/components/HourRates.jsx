@@ -3,6 +3,7 @@ import { Plus, Trash2, ChevronLeft, Copy } from '../lib/icons.jsx';
 import { useFinance } from '../lib/finance.jsx';
 import { useStore, uid } from '../lib/store.jsx';
 import { MoneyInput, Sheet, toast } from './ui.jsx';
+import { roomIsHourly } from '../lib/hourly.js';
 
 const empty = () => ({
   combos: [{ id: uid(), hours: 2, price: null, weekend: null }, { id: uid(), hours: 3, price: null, weekend: null }],
@@ -12,13 +13,13 @@ const clone = (r) => JSON.parse(JSON.stringify(r));
 const num = (v) => (Number(v) > 0 ? Math.round(Number(v)) : null);
 
 /**
- * Bảng giá theo giờ (Bảng giá → Giá theo giờ; chỉ gói Theo giờ, phòng bật "Theo giờ").
+ * Bảng giá theo giờ (Bảng giá → Giá theo giờ; phòng bật "Theo giờ", mặc định mọi phòng).
  * Mỗi phòng: combo N giờ (giá thường / cuối tuần T6–CN), giá mỗi giờ thêm, gói qua đêm. Lưu ở fin.hourRates.
  */
 export function HourRates({ onClose, onBack }) {
   const { state } = useStore();
   const { fin, dispatch } = useFinance();
-  const rooms = state.locations.flatMap((l) => l.rooms.filter((r) => r.hourly).map((r) => ({ ...r, loc: l.name })));
+  const rooms = state.locations.flatMap((l) => l.rooms.filter(roomIsHourly).map((r) => ({ ...r, loc: l.name })));
   const [all, setAll] = useState(() => {
     const out = {};
     for (const r of rooms) out[r.id] = fin.hourRates?.[r.id] ? clone(fin.hourRates[r.id]) : empty();
@@ -60,7 +61,7 @@ export function HourRates({ onClose, onBack }) {
     return (
       <Sheet open onClose={onClose} title="Giá theo giờ">
         <button type="button" className="link svc-back" onClick={onBack}><ChevronLeft size={16} /> Bảng giá phòng</button>
-        <p className="tiny muted">Chưa có phòng nào bật <b>Theo giờ</b>. Vào Cơ sở → Sửa phòng & lịch, bật "Theo giờ" cho phòng cho thuê theo giờ.</p>
+        <p className="tiny muted">Mọi phòng đang tắt <b>Theo giờ</b>. Vào Cơ sở → Sửa phòng & lịch, bật "Theo giờ" cho phòng cho thuê theo giờ.</p>
       </Sheet>
     );
   }

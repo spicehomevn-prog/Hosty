@@ -35,7 +35,7 @@ function TrialRequests({ list, act, busy, onApproved }) {
       {list.map((r) => (
         <div key={r.id} className="req-row">
           <div className="acc-main">
-            <b>{r.name}{r.wsName ? ` · ${r.wsName}` : ''}{r.hourly && <span className="req-badge">Theo giờ</span>}</b>
+            <b>{r.name}{r.wsName ? ` · ${r.wsName}` : ''}</b>
             <small><a href={zaloOf(r.phone)} target="_blank" rel="noopener">Zalo {prettyPhone(r.phone)}</a> · gửi {timeAgo(r.at)}</small>
           </div>
           <div className="row gap8">
@@ -116,8 +116,7 @@ function PlanRow({ w, act, busy }) {
   const state = exp ? 'bad' : FREE.includes(id) ? 'trial' : 'pro';
   const setPlan = (plan) => {
     if (plan === id && !legacy) return;
-    const txt = plan === 'hourly_free' ? `Chuyển "${w.name}" về gói Theo giờ – Miễn phí (không hạn, có cho thuê theo giờ, tối đa ${PLANS.hourly_free.maxRooms} phòng)?`
-      : plan === 'trial' ? `Chuyển "${w.name}" về gói Miễn phí (không hạn, tối đa ${TRIAL.maxRooms} phòng, ${TRIAL.maxLocations} địa điểm, ${TRIAL.maxCalendars} lịch đồng bộ)?`
+    const txt = plan === 'trial' ? `Chuyển "${w.name}" về gói Miễn phí (không hạn, tối đa ${TRIAL.maxRooms} phòng, ${TRIAL.maxLocations} địa điểm, ${TRIAL.maxCalendars} lịch đồng bộ)?`
       : plan === 'vip' ? `Đặt "${w.name}" là VIP (đủ tính năng, không giới hạn, có giá tự động từ sàn)?`
         : `Đổi "${w.name}" sang gói ${PLANS[plan].name}?${!w.paidUntil ? ' Hạn dùng đầu tiên: 1 tháng.' : ''}`;
     if (confirm(txt)) act('set-plan', { id: w.id, plan });
@@ -134,7 +133,7 @@ function PlanRow({ w, act, busy }) {
         <span>Gói</span>
         <select className="input sm" value={legacy ? '' : id} disabled={busy} onChange={(e) => e.target.value && setPlan(e.target.value)}>
           {legacy && <option value="">Cao cấp (mặc định, chưa chọn)</option>}
-          {['trial', ...PAID, 'hourly_free', 'hourly_adv', 'vip'].map((k) => <option key={k} value={k}>{PLANS[k].name}{PLANS[k].price ? ` – ${fmtVND(PLANS[k].price)}/tháng` : ''}</option>)}
+          {['trial', ...PAID, 'vip'].map((k) => <option key={k} value={k}>{PLANS[k].name}{PLANS[k].price ? ` – ${fmtVND(PLANS[k].price)}/tháng` : ''}</option>)}
         </select>
       </label>
       <span className="row gap8 wrap">

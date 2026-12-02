@@ -8,7 +8,7 @@ import {
   WD_SHORT, wdShort, monthTitle, dm, timeAgo,
 } from '../lib/dates.js';
 import CleaningPanel from './CleaningPanel.jsx';
-import { at, span, endOf } from '../lib/hourly.js';
+import { at, span, endOf, roomIsHourly } from '../lib/hourly.js';
 import { useSession } from '../lib/session.jsx';
 import { can } from '../lib/perm.js';
 
@@ -204,7 +204,7 @@ function DayTimeline({ day, rooms, bookings, onBooking, onNew }) {
   }, [day]); // eslint-disable-line react-hooks/exhaustive-deps
   const width = 24 * HOUR_W;
   const pick = (room, e) => {
-    if (!onNew || !room.hourly) return;
+    if (!onNew || !roomIsHourly(room)) return;
     const r = e.currentTarget.getBoundingClientRect();
     const m = Math.max(0, Math.min(23 * 60 + 30, Math.floor(((e.clientX - r.left) / HOUR_W) * 2) * 30));
     onNew(room, hh(m));
@@ -221,8 +221,8 @@ function DayTimeline({ day, rooms, bookings, onBooking, onNew }) {
           </div>
           {rows.map(({ room, segs }) => (
             <div key={room.id} className="dl-row">
-              <div className="dl-room" title={room.name}>{room.hourly && <Clock size={11} />}<span>{room.name}</span></div>
-              <div className={`dl-track ${room.hourly && onNew ? 'can-add' : ''}`} style={{ width }} onClick={(e) => pick(room, e)}>
+              <div className="dl-room" title={room.name}>{roomIsHourly(room) && <Clock size={11} />}<span>{room.name}</span></div>
+              <div className={`dl-track ${roomIsHourly(room) && onNew ? 'can-add' : ''}`} style={{ width }} onClick={(e) => pick(room, e)}>
                 {Array.from({ length: 24 }, (_, h) => <i key={h} className={`dl-tick ${h % 6 === 0 ? 'major' : ''}`} style={{ left: h * HOUR_W }} />)}
                 {segs.map(({ b, from, to, label, who }) => (
                   <button key={b.id} type="button" className={`dl-bar ${b.hourly ? 'hour' : 'night'} ${b.blocked ? 'blocked' : ''} ${from === 0 && to < 1440 ? 'end' : ''}`}
@@ -238,7 +238,7 @@ function DayTimeline({ day, rooms, bookings, onBooking, onNew }) {
           {rooms.length === 0 && <p className="empty">Chưa có phòng nào.</p>}
         </div>
       </div>
-      {rooms.some((r) => r.hourly) && onNew && <p className="tiny muted dl-hint">Bấm vào chỗ trống của phòng theo giờ để thêm lượt giờ bắt đầu từ giờ đó.</p>}
+      {rooms.some(roomIsHourly) && onNew && <p className="tiny muted dl-hint">Bấm vào chỗ trống của phòng theo giờ để thêm lượt giờ bắt đầu từ giờ đó.</p>}
     </div>
   );
 }
@@ -246,8 +246,8 @@ function DayTimeline({ day, rooms, bookings, onBooking, onNew }) {
 export default function CalendarView({ api, focus }) {
   const { state, dispatch, sync, syncing, role } = useStore();
   const { plan } = useSession();
-  // xem theo Ngày (dòng thời gian giờ): gói Theo giờ có phòng bật "Theo giờ"
-  const hasDay = plan.has('hourly') && state.locations.some((l) => l.rooms.some((r) => r.hourly));
+  // xem theo Ngày (dòng thời gian giờ): có phòng bật "Theo giờ" (mặc định mọi phòng)
+  const hasDay = plan.has('hourly') && state.locations.some((l) => l.rooms.some(roomIsHourly));
   const view0 = state.settings.calView || 'month';
   const view = view0 === 'day' && !hasDay ? 'week' : view0;
   const [anchor, setAnchor] = useState(focus.date);
@@ -295,7 +295,7 @@ export default function CalendarView({ api, focus }) {
 
   const title = view === 'day' ? `${wdShort(anchor)}, ${dm(anchor)}` : view === 'week' ? `${dm(from)} – ${dm(to)}` : monthTitle(anchor);
   // hiện theo giờ: phòng theo giờ lên đầu
-  const dayRooms = [...rooms].sort((a, b) => (b.hourly ? 1 : 0) - (a.hourly ? 1 : 0));
+  const dayRooms = [...rooms].sort((a, b) => (roomIsHourly(b) ? 1 : 0) - (roomIsHourly(a) ? 1 : 0));
   const newHour = can(role, 'booking') ? (room, time) => api.newBooking({ roomId: room.id, unit: 'hour', start: anchor, checkIn: time, combo: 'custom', hours: 2, ...endOf(anchor, time, 2) }) : null;
   const multiRoom = rooms.length > 1;
   const labelFor = (b) => (multiRoom ? idx[b.roomId]?.room.name || b.platform : b.source === 'manual' ? b.summary : b.platform);

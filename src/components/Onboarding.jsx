@@ -5,6 +5,7 @@ import { Stepper, Field } from './ui.jsx';
 import { openUpgrade, SHOW } from './Upgrade.jsx';
 import { useSession } from '../lib/session.jsx';
 import { LogoMark } from './Logo.jsx';
+import { roomIsHourly } from '../lib/hourly.js';
 
 const STEPS = ['welcome', 'name', 'count', 'locations', 'calendars', 'finish']; // bước 0 (màn chào) đã chuyển sang trang Đăng nhập
 
@@ -181,8 +182,8 @@ export default function Onboarding({ editing, onDone, onCancel, initialName = ''
                   // gói Theo giờ: bật "Theo giờ" cho từng phòng (vẫn nhận khách qua đêm / sàn như cũ)
                   <div key={r.id} className="room-hour">
                     <input className="input sm" value={r.name} placeholder={`Phòng ${j + 1}`} onChange={(e) => updRoom(loc, r.id, e.target.value)} aria-label={`Tên phòng ${j + 1}`} />
-                    <button type="button" className={`mini-chip ${r.hourly ? 'on' : ''}`} aria-pressed={!!r.hourly}
-                      onClick={() => updLoc(loc.id, { rooms: loc.rooms.map((x) => (x.id === r.id ? { ...x, hourly: !x.hourly } : x)) })}>
+                    <button type="button" className={`mini-chip ${roomIsHourly(r) ? 'on' : ''}`} aria-pressed={roomIsHourly(r)}
+                      onClick={() => updLoc(loc.id, { rooms: loc.rooms.map((x) => (x.id === r.id ? { ...x, hourly: !roomIsHourly(x) } : x)) })}>
                       <Clock size={13} /> Theo giờ
                     </button>
                   </div>
@@ -190,7 +191,7 @@ export default function Onboarding({ editing, onDone, onCancel, initialName = ''
                   <input key={r.id} className="input sm" value={r.name} placeholder={`Phòng ${j + 1}`} onChange={(e) => updRoom(loc, r.id, e.target.value)} aria-label={`Tên phòng ${j + 1}`} />
                 )))}
               </div>
-              {plan.has('hourly') && <p className="tiny muted">Bật <b>Theo giờ</b> cho phòng có cho thuê theo giờ / combo giờ. Phòng đó vẫn nhận khách qua đêm và lịch các sàn như bình thường.</p>}
+              {plan.has('hourly') && <p className="tiny muted">Mọi phòng cho thuê theo giờ được (nút <b>Theo giờ</b> bật sẵn). Tắt ở phòng không cho thuê giờ. Phòng vẫn nhận khách qua đêm và lịch các sàn như bình thường.</p>}
             </div>
           ))}
         </section>

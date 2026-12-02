@@ -52,8 +52,8 @@ async function signup(req, b) {
   }, { list: [] });
   // chưa tạo tài khoản: lưu yêu cầu chờ chủ hệ thống duyệt (mật khẩu chỉ lưu dạng băm)
   const pw = await hashPassword(password);
-  const r = await addRequest({ name, phone, wsName, hourly: b.hourly === true, ...pw, consent: { at: now, version: POLICY_VERSION, terms: true, privacy: true } });
-  await pushSend('owner', null, { title: '🆕 Yêu cầu đăng ký Hostexa', body: `${name} · ${phone}${wsName ? ` · ${wsName}` : ''}${b.hourly === true ? ' · Theo giờ' : ''}`, url: '/?tab=places' }).catch(() => {});
+  const r = await addRequest({ name, phone, wsName, ...pw, consent: { at: now, version: POLICY_VERSION, terms: true, privacy: true } });
+  await pushSend('owner', null, { title: '🆕 Yêu cầu đăng ký Hostexa', body: `${name} · ${phone}${wsName ? ` · ${wsName}` : ''}`, url: '/?tab=places' }).catch(() => {});
   return { pending: true, phone, at: r.at };
 }
 

@@ -71,11 +71,9 @@ Ngoài ra trong form task vẫn có **Thêm tay vào lịch** (.ics cho iPhone, 
 | Cơ bản | 5 | 1 | 2 | 65.000 ₫ | 185.000 ₫ | 359.000 ₫ |
 | Nâng cao | 15 | không giới hạn | 5 | 129.000 ₫ | 368.000 ₫ | 712.000 ₫ |
 | Cao cấp | 30 | không giới hạn | 10 | 199.000 ₫ | 567.000 ₫ | 1.098.000 ₫ |
-| Theo giờ – Miễn phí | 5 | 1 | 2 | miễn phí | | |
-| Theo giờ – Nâng cao | 15 | không giới hạn | 5 | 129.000 ₫ | 368.000 ₫ | 712.000 ₫ |
 | VIP | không giới hạn | không giới hạn | không giới hạn | chủ hệ thống gán | | |
 
-- Gói **Theo giờ** (Miễn phí / Nâng cao): như Miễn phí / Nâng cao + **cho thuê theo giờ**: bật "Theo giờ" cho từng phòng, đặt phòng theo combo giờ / giờ thêm / qua đêm, bảng giá giờ (giá cuối tuần T6–CN), thẻ dọn sau mỗi lượt, link lịch gửi sàn chỉ chặn đêm bị trùng giờ. Đăng ký chọn "Có cho thuê theo giờ".
+- **Cho thuê theo giờ có ở mọi gói** (kể cả Miễn phí): mọi phòng bật sẵn "Theo giờ" (tắt được từng phòng), đặt phòng theo combo giờ / giờ thêm / qua đêm, bảng giá giờ (giá cuối tuần T6–CN), lịch xem theo Ngày, thẻ dọn sau mỗi lượt, link lịch gửi sàn chỉ chặn đêm bị trùng giờ.
 - Giá chưa gồm VAT, combo làm tròn tới nghìn. Bảng giá và giới hạn nằm ở `src/lib/plan.js` (dùng chung app + máy chủ).
 - Miễn phí: **không giới hạn thời gian**, đủ tính năng như gói Cơ bản (Tài chính, Thông báo đẩy, Bảng giá) nhưng tối đa 5 phòng, 1 địa điểm, 2 nhân viên, **9 lịch đồng bộ**, tự đồng bộ mỗi **30 phút** (các gói khác 15 phút) để chạy trong hạn mức Vercel Hobby. **Giá tự động từ sàn (Apify) chỉ có ở VIP** (cơ sở riêng của chủ, ví dụ Spicehome).
 - Màn đăng nhập có nút **Đăng ký tài khoản miễn phí**: khách nhập tên cơ sở, họ tên, SĐT, mật khẩu → gửi yêu cầu, chủ hệ thống duyệt rồi mới tạo cơ sở gói Miễn phí + tài khoản admin (đăng nhập bằng SĐT). Chống spam: tối đa 3 lần đăng ký / IP / ngày, tối đa 200 cơ sở miễn phí.

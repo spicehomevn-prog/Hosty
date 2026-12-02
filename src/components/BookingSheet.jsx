@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Trash2, LogIn, LogOut, Moon, Ban, Revenue, Pencil, Clock } from '../lib/icons.jsx';
 import { useStore, uid, PLATFORMS, platformColor } from '../lib/store.jsx';
 import { roomIndex, getBookings } from '../lib/derive.js';
-import { isHourly, hoursOf, endOf, overlaps, hourPrice, combosOf, fromMin } from '../lib/hourly.js';
+import { isHourly, hoursOf, endOf, overlaps, hourPrice, combosOf, fromMin, roomIsHourly } from '../lib/hourly.js';
 import { todayKey, addDays, diffDays, longDate } from '../lib/dates.js';
 import { Sheet, Field, toast, MoneyInput, DiscountInput } from './ui.jsx';
 import { can } from '../lib/perm.js';
@@ -197,7 +197,7 @@ function ManualForm({ data, onClose }) {
   const needPrice = !!finance;
   // ---- cho thuê theo giờ (gói Theo giờ, phòng bật "Theo giờ") ----
   const room = roomIndex(state)[f.roomId]?.room;
-  const canHour = (pl.has('hourly') && !!room?.hourly) || isHourly(data);
+  const canHour = (pl.has('hourly') && roomIsHourly(room)) || isHourly(data);
   const hourly = canHour && f.unit === 'hour';
   const combos = combosOf(finance?.fin, f.roomId);
   const comboChips = combos.length ? combos.map((c) => ({ id: c.id, hours: c.hours, label: `${c.hours} giờ` }))
