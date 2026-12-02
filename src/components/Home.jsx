@@ -22,6 +22,8 @@ import { Sheet } from './ui.jsx';
 import { openUpgrade, LockBadge, SHOW } from './Upgrade.jsx';
 import { platformColor } from '../lib/store.jsx';
 import { InboxButton } from './Inbox.jsx';
+import { icalMismatch, icalMismatchText } from '../lib/platforms.js';
+import { GuideLink } from './IcalHint.jsx';
 
 export default function Home({ api }) {
   const { state, dispatch, sync, syncing, cloud, role, user } = useStore();
@@ -37,6 +39,8 @@ export default function Home({ api }) {
   const occupied = new Set(occupiedOn(bookings, today).map((b) => b.roomId)).size;
   const occPct = rooms.length ? Math.round((occupied / rooms.length) * 100) : 0;
   const failed = state.calendars.filter((c) => state.syncInfo[c.id] && !state.syncInfo[c.id].ok);
+  // link iCal không khớp sàn đã chọn (chỉ admin thấy link; thành viên không nhận url)
+  const wrongCals = state.calendars.map((c) => ({ c, m: icalMismatch(c.platform, c.url) })).filter((x) => x.m);
   const myTasks = visibleTasks(state.tasks, role, user);
   // hôm nay: các lần trong ngày (gồm task lặp lại) + task thường quá hạn chưa xong
   const todayTasks = [...taskInstances(myTasks, today, today), ...myTasks.filter((t) => !isRepeating(t) && !t.done && t.date && t.date < today).map((t) => ({ ...t, occ: t.date, iid: t.id }))];
@@ -97,6 +101,17 @@ export default function Home({ api }) {
       </button>
       <OccupancySheet open={occOpen} onClose={() => setOccOpen(false)} day={today} bookings={bookings} api={api} />
 
+      {wrongCals.length > 0 && (
+        <div className="ical-bar" role="alert">
+          <span><AlertTriangle size={16} /> <b>{wrongCals.length} link lịch chưa đúng sàn</b> – lịch sẽ không đồng bộ đúng đặt phòng.</span>
+          <ul>
+            {wrongCals.slice(0, 4).map(({ c, m }) => (
+              <li key={c.id}>{idx[c.roomId]?.room?.name || 'Phòng'} · {c.platform}: {icalMismatchText(m)} {m.guide && <>Xem <GuideLink m={m} />.</>}</li>
+            ))}
+          </ul>
+          <button className="btn sm" onClick={() => api.goto('places')}>Sửa link lịch</button>
+        </div>
+      )}
       {failed.length > 0 && (
         <button className="alert" onClick={() => api.goto('places')}>
           <AlertTriangle size={18} />

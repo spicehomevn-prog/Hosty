@@ -6,6 +6,8 @@ import { openUpgrade, SHOW } from './Upgrade.jsx';
 import { useSession } from '../lib/session.jsx';
 import { LogoMark } from './Logo.jsx';
 import { roomIsHourly } from '../lib/hourly.js';
+import { icalMismatch } from '../lib/platforms.js';
+import { IcalHint } from './IcalHint.jsx';
 
 const STEPS = ['welcome', 'name', 'count', 'locations', 'calendars', 'finish']; // bước 0 (màn chào) đã chuyển sang trang Đăng nhập
 
@@ -83,6 +85,8 @@ export default function Onboarding({ editing, onDone, onCancel, initialName = ''
     if (key === 'calendars') {
       const bad = calendars.find((c) => c.url.trim() && !/^(https?|webcal):\/\//i.test(c.url.trim()));
       if (bad) return setErr('Có link iCal chưa đúng định dạng (phải bắt đầu bằng https://)');
+      // link phải đúng của sàn đã chọn (Airbnb -> link lịch Airbnb, Booking.com -> link lịch Booking.com…)
+      if (calendars.some((c) => icalMismatch(c.platform, c.url))) return setErr('Có link lịch chưa đúng với sàn đã chọn – xem ghi chú đỏ dưới ô link');
       return finish();
     }
     setStep((s) => s + 1);
@@ -233,6 +237,7 @@ export default function Onboarding({ editing, onDone, onCancel, initialName = ''
                           ))}
                         </div>
                         <div className="input-ico"><Link2 size={16} /><input className="input sm" inputMode="url" placeholder="https://…/calendar.ics" value={c.url} onChange={(e) => updCal(c.id, { url: e.target.value })} /></div>
+                        <IcalHint platform={c.platform} url={c.url} />
                         <div className="time-pair">
                           <label>Giờ nhận phòng <input type="time" className="input time" value={c.checkIn} onChange={(e) => updCal(c.id, { checkIn: e.target.value })} /></label>
                           <label>Giờ trả phòng <input type="time" className="input time" value={c.checkOut} onChange={(e) => updCal(c.id, { checkOut: e.target.value })} /></label>

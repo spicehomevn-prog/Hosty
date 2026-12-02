@@ -1757,3 +1757,9 @@ input.switch:checked::after { transform: translateX(18px); }
 .price-gap b { color: #6B4200; }
 .bk-generic { display: flex; flex-direction: column; gap: 3px; margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); border: 1px dashed #CFC6E2; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
 .bk-generic b { color: var(--ink); }
+.ical-warn { margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; background: #FDE8EE; border: 1px solid #F3A9BF; color: #8E1F45; font-size: 13px; line-height: 1.4; }
+.ical-warn a, .ical-bar a { color: inherit; font-weight: 700; text-decoration: underline; }
+.ical-bar { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; background: #FDE8EE; border: 1px solid #F3A9BF; color: #8E1F45; font-size: 14px; line-height: 1.4; }
+.ical-bar b { color: #6E1534; }
+.ical-bar ul { margin: 0; padding-left: 18px; }
+.ical-bar .btn { align-self: flex-start; }

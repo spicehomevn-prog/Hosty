@@ -15,6 +15,7 @@ import { addDays } from '../src/lib/dates.js';
 import { getBookings } from '../src/lib/derive.js';
 import { balanceDue } from '../src/lib/fin.js';
 import { fmtShort } from '../src/lib/money.js';
+import { icalMismatch } from '../src/lib/platforms.js';
 import { eventsOf } from './_feeds.js';
 import { loadWorkspaces } from './_auth.js';
 import { hasFeature, planExpired } from '../src/lib/plan.js';
@@ -329,6 +330,26 @@ export async function stayDue(now = Date.now(), { collect = false, ctx = cronCtx
       }
     }
 
+    // link iCal không khớp sàn đã chọn: nhắc admin cơ sở cùng lượt tổng quan sáng (lặp lại sau mỗi ~3 ngày tới khi sửa)
+    const wrong = dailyTodo ? (data.calendars || []).filter((c) => icalMismatch(c.platform, c.url)) : [];
+    if (wrong.length) {
+      const c0 = wrong[0]; const m0 = icalMismatch(c0.platform, c0.url);
+      const where = `${rooms[c0.roomId] || 'Phòng'} · lịch ${m0.platform}`;
+      for (const uid of uids) {
+        if (users.get(uid)?.role !== 'admin') continue;
+        const k = `${ws}:icalfix:${uid}`;
+        if (sentLog[k] || fresh[k]) continue;
+        pending.push({
+          k, uid, pref: null, inbox: true,
+          payload: {
+            title: '⚠️ Link lịch chưa đúng sàn',
+            body: `${where}${wrong.length > 1 ? ` và ${wrong.length - 1} lịch khác` : ''}: link dán vào không phải lịch iCal của ${m0.platform}. Vào Cơ sở → Sửa phòng & lịch để sửa.${multi.get(uid) > 1 && wsName ? ` · ${wsName}` : ''}`.slice(0, 200),
+            tag: `icalfix-${ws}`, url: '/?tab=places',
+          },
+        });
+      }
+    }
+
     for (const b of bookings) {
       for (const kind of ['out', 'in']) {
         if ((kind === 'out' ? b.end : b.start) !== today) continue;
@@ -361,7 +382,7 @@ export async function stayDue(now = Date.now(), { collect = false, ctx = cronCtx
     for (const it of pending) {
       if (collect) log.push({ uid: it.uid, ...it.payload });
       let r;
-      try { r = await pushSend(it.uid, ws, it.payload, it.pref); } catch (e) { r = { sent: 0, errors: [String(e.message).slice(0, 80)], devices: 1 }; }
+      try { r = await pushSend(it.uid, ws, it.payload, it.pref, it.inbox ? { inbox: true } : undefined); } catch (e) { r = { sent: 0, errors: [String(e.message).slice(0, 80)], devices: 1 }; }
       sent += r.sent;
       // chỉ đánh dấu "đã gửi" khi tới được ít nhất 1 máy, hoặc người đó tắt loại này / không còn máy nào -> lượt sau còn thử lại
       if (r.sent > 0 || r.off || !r.devices) fresh[it.k] = now;
