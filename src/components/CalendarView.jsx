@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, RefreshCw, MapPin } from '../lib/icons.jsx';
+import { ChevronLeft, ChevronRight, RefreshCw, MapPin, Clock } from '../lib/icons.jsx';
 import { useStore } from '../lib/store.jsx';
 import { reducedMotion } from '../lib/motion.js';
 import { getBookings, getCleanings, allRooms, roomIndex } from '../lib/derive.js';
@@ -51,7 +51,9 @@ function Bar({ sg, label, top, onClick }) {
   );
 }
 
-function MonthGrid({ anchor, bookings, selected, onSelect, onBooking, cleanDays, noteDays, labelFor }) {
+function MonthGrid({ anchor, bookings, hourly = [], selected, onSelect, onBooking, cleanDays, noteDays, labelFor }) {
+  const hourCount = {};
+  for (const b of hourly) hourCount[b.start] = (hourCount[b.start] || 0) + 1;
   const first = startOfWeek(startOfMonth(anchor));
   const last = addDays(startOfWeek(endOfMonth(anchor)), 6);
   const all = rangeKeys(first, last);
@@ -80,6 +82,7 @@ function MonthGrid({ anchor, bookings, selected, onSelect, onBooking, cleanDays,
                 aria-pressed={d === selected}
               >
                 <span className="mnum">{Number(d.slice(8))}</span>
+                {hourCount[d] > 0 && <span className="mhour" title={`${hourCount[d]} lượt theo giờ`}><Clock size={10} />{hourCount[d]}</span>}
                 <span className="mdots">
                   {cleanDays.has(d) && <i className="dot clean" title="Có phòng cần dọn" />}
                   {noteDays.has(d) && <i className="dot note" title="Có ghi chú" />}
@@ -97,7 +100,7 @@ function MonthGrid({ anchor, bookings, selected, onSelect, onBooking, cleanDays,
   );
 }
 
-function WeekTimeline({ start, rooms, bookings, selected, onSelect, onBooking, cleanDays, noteDays }) {
+function WeekTimeline({ start, rooms, bookings, hourly = [], selected, onSelect, onBooking, cleanDays, noteDays }) {
   const days = rangeKeys(start, addDays(start, 6));
   const today = todayKey();
   const multiLoc = new Set(rooms.map((r) => r.location.id)).size > 1;
@@ -120,6 +123,9 @@ function WeekTimeline({ start, rooms, bookings, selected, onSelect, onBooking, c
       <div className="week-rows">
         {rooms.map((room) => {
           const { segs, lanes } = layoutSegments(bookings.filter((b) => b.roomId === room.id), start);
+          // lượt theo giờ: một dòng riêng dưới các đặt phòng theo đêm, mỗi ngày một chip
+          const hourDays = days.map((d) => hourly.filter((b) => b.roomId === room.id && b.start === d));
+          const hasHour = hourDays.some((l) => l.length);
           const showLoc = multiLoc && lastLoc !== room.location.id;
           lastLoc = room.location.id;
           return (
@@ -127,12 +133,19 @@ function WeekTimeline({ start, rooms, bookings, selected, onSelect, onBooking, c
               {showLoc && <div className="week-loc"><MapPin size={14} /> {room.location.name}</div>}
               <div className="week-row">
                 <div className="week-room" title={room.name}>{room.name}</div>
-                <div className="week-track" style={{ height: Math.max(1, lanes) * 30 + 10 }}>
+                <div className="week-track" style={{ height: Math.max(1, lanes) * 30 + 10 + (hasHour ? 26 : 0) }}>
                   {days.map((d, i) => (
                     <div key={d} className={`wcol ${d === selected ? 'sel' : ''} ${d === today ? 'today' : ''}`} style={{ left: pct(i), width: pct(1) }} onClick={() => onSelect(d)} />
                   ))}
                   {segs.map((sg) => (
                     <Bar key={sg.b.id} sg={sg} label={sg.b.source === 'manual' ? sg.b.summary : sg.b.platform} top={6 + sg.lane * 30} onClick={onBooking} />
+                  ))}
+                  {hourDays.map((list, i) => list.length > 0 && (
+                    <button key={days[i]} type="button" className="hour-chip" style={{ left: `calc(${pct(i)} + 2px)`, width: `calc(${pct(1)} - 4px)`, top: 6 + Math.max(1, lanes) * 30 }}
+                      title={list.map((b) => `${b.checkIn}–${b.checkOut} ${b.summary}`).join('\n')}
+                      onClick={(e) => { e.stopPropagation(); if (list.length === 1) onBooking(list[0]); else onSelect(days[i]); }}>
+                      {list.length === 1 ? `${list[0].checkIn.replace(':00', 'h')}–${list[0].checkOut.replace(':00', 'h')}` : <><Clock size={10} /> {list.length}</>}
+                    </button>
                   ))}
                 </div>
               </div>
@@ -171,7 +184,11 @@ export default function CalendarView({ api, focus }) {
   const idx = useMemo(() => roomIndex(state), [state]);
   const rooms = allRooms(state, locId);
   const roomIds = new Set(rooms.map((r) => r.id));
-  const visible = bookings.filter((b) => roomIds.has(b.roomId));
+  const inRooms = bookings.filter((b) => roomIds.has(b.roomId));
+  // lượt theo giờ không vẽ thành thanh theo đêm: hiện chip giờ riêng
+  const visible = inRooms.filter((b) => !b.hourly);
+  const hourly = inRooms.filter((b) => b.hourly);
+  const dayHours = selected ? hourly.filter((b) => b.start === selected).sort((a, b) => a.checkIn.localeCompare(b.checkIn)) : [];
 
   const from = view === 'week' ? startOfWeek(anchor) : startOfMonth(anchor);
   const to = view === 'week' ? addDays(from, 6) : endOfMonth(anchor);
@@ -226,12 +243,23 @@ export default function CalendarView({ api, focus }) {
 
         <div className="cal-card">
           {view === 'month' ? (
-            <MonthGrid key={`m${anchor.slice(0, 7)}${locId}`} anchor={anchor} bookings={visible} selected={selected} onSelect={onSelect} onBooking={api.openBooking} cleanDays={cleanDays} noteDays={noteDays} labelFor={labelFor} />
+            <MonthGrid key={`m${anchor.slice(0, 7)}${locId}`} anchor={anchor} bookings={visible} hourly={hourly} selected={selected} onSelect={onSelect} onBooking={api.openBooking} cleanDays={cleanDays} noteDays={noteDays} labelFor={labelFor} />
           ) : (
-            <WeekTimeline key={`w${from}${locId}`} start={from} rooms={rooms} bookings={visible} selected={selected} onSelect={onSelect} onBooking={api.openBooking} cleanDays={cleanDays} noteDays={noteDays} />
+            <WeekTimeline key={`w${from}${locId}`} start={from} rooms={rooms} bookings={visible} hourly={hourly} selected={selected} onSelect={onSelect} onBooking={api.openBooking} cleanDays={cleanDays} noteDays={noteDays} />
           )}
-          <Legend bookings={visible} />
+          <Legend bookings={visible} hourly={hourly.length > 0} />
         </div>
+        {dayHours.length > 0 && (
+          <section className="hour-day">
+            <h3><Clock size={16} /> Lượt theo giờ · {dm(selected)}</h3>
+            {dayHours.map((b) => (
+              <button key={b.id} type="button" className="hour-row" onClick={() => api.openBooking(b)}>
+                <b>{b.checkIn} – {b.checkOut}{b.end > b.start ? ' (hôm sau)' : ''}</b>
+                <span>{idx[b.roomId]?.room.name}{b.summary ? ` · ${b.summary}` : ''}</span>
+              </button>
+            ))}
+          </section>
+        )}
       </div>
 
       <aside className="cal-side">
@@ -252,7 +280,7 @@ export default function CalendarView({ api, focus }) {
   );
 }
 
-function Legend({ bookings }) {
+function Legend({ bookings, hourly }) {
   const seen = new Map();
   for (const b of bookings) if (!b.blocked && !seen.has(b.platform)) seen.set(b.platform, b.color);
   const hasBlocked = bookings.some((b) => b.blocked);
@@ -261,6 +289,7 @@ function Legend({ bookings }) {
     <div className="legend">
       {[...seen].map(([p, c]) => <span key={p}><i style={{ background: c }} />{p}</span>)}
       {hasBlocked && <span><i className="hatch" />Khoá phòng</span>}
+      {hourly && <span><Clock size={11} /> Theo giờ</span>}
       <span><i className="dot clean" />Dọn phòng</span>
       <span><i className="dot note" />Ghi chú</span>
     </div>

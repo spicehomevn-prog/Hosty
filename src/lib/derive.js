@@ -1,6 +1,7 @@
 import { isBlockEvent } from './ical.js';
 import { platformColor } from './platforms.js';
 import { dm, longDate, wdLong, addDays } from './dates.js';
+import { isHourly, at, nightsBlockedByHour } from './hourly.js';
 
 export function roomIndex(state) {
   const map = {};
@@ -18,7 +19,8 @@ export const GENERIC = /^\s*(closed\s*-\s*)?(airbnb\s*)?\(?(not available|unavai
 export function coveredByDirect(start, end, list) {
   if (!list?.length) return false;
   for (let d = start; d < end; d = addDays(d, 1)) {
-    if (!list.some((m) => m.start <= d && m.end > d)) return false;
+    // lượt theo giờ: đêm bị chặn theo giờ (xem nightsBlockedByHour) cũng là do Hostexa xuất lên sàn
+    if (!list.some((m) => (isHourly(m) ? nightsBlockedByHour(m).includes(d) : m.start <= d && m.end > d))) return false;
   }
   return true;
 }
@@ -57,10 +59,10 @@ export function getBookings(state) {
   const seen = new Set();
   const out = [];
   for (const b of raw) {
-    const k = `${b.roomId}|${b.start}|${b.end}`;
+    const k = `${b.roomId}|${b.start}|${b.end}${isHourly(b) ? `|${b.checkIn}` : ''}`; // nhiều lượt giờ cùng ngày
     if (seen.has(k)) continue;
     seen.add(k);
-    out.push({ ...b, color: b.blocked ? '#B7B2C6' : platformColor(b.platform) });
+    out.push({ ...b, ...(isHourly(b) ? { hourly: true } : {}), color: b.blocked ? '#B7B2C6' : platformColor(b.platform) });
   }
   return out.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
 }
@@ -75,13 +77,15 @@ export function getCleanings(state, bookings, from, to, locationId) {
   const idx = roomIndex(state);
   const real = bookings.filter((b) => !b.blocked && idx[b.roomId]);
   const adj = state.cleanAdj || {};
-  const nextAfter = (roomId, day, exceptId) => real
-    .filter((n) => n.roomId === roomId && n.start >= day && n.id !== exceptId)
-    .sort((x, y) => (x.start < y.start ? -1 : 1))[0] || null;
+  // khách kế tiếp của phòng sau thời điểm `day` + giờ `time` (time rỗng = cả ngày, như trước khi có lượt giờ)
+  const nextAfter = (roomId, day, exceptId, time = '') => real
+    .filter((n) => n.roomId === roomId && n.id !== exceptId && (n.start > day || (n.start === day && (!time || at(n.start, n.checkIn) >= at(day, time)))))
+    .sort((x, y) => at(x.start, x.checkIn) - at(y.start, y.checkIn))[0] || null;
   const doneOf = (id) => ({ done: !!state.cleanDone[id], doneInfo: typeof state.cleanDone[id] === 'object' ? state.cleanDone[id] : null });
   const map = {};
   for (const b of real) {
-    const id = `${b.end}|${b.roomId}`;
+    const hourly = isHourly(b);
+    const id = hourly ? `${b.end}|${b.roomId}|${b.checkOut}` : `${b.end}|${b.roomId}`; // mỗi lượt giờ một thẻ
     if (map[id]) continue;
     const a = adj[id];
     if (a?.hide) continue;
@@ -89,11 +93,13 @@ export function getCleanings(state, bookings, from, to, locationId) {
     if (date < from || date > to) continue;
     const loc = idx[b.roomId].location;
     if (locationId && loc.id !== locationId) continue;
-    const next = nextAfter(b.roomId, b.end, b.id);
+    // có lượt giờ trong ngày: khách kế tiếp tính theo giờ trả phòng thật
+    const timed = hourly || real.some((n) => n.roomId === b.roomId && isHourly(n) && n.start === b.end);
+    const next = nextAfter(b.roomId, b.end, b.id, timed ? b.checkOut : '');
     const sameDay = next && next.start === date;
     map[id] = {
       id, date, origDate: b.end, moved: !!a?.date && a.date !== b.end, roomId: b.roomId, room: idx[b.roomId].room, location: loc,
-      outTime: b.checkOut, outPlatform: b.platform, outBooking: b,
+      outTime: b.checkOut, outPlatform: b.platform, outBooking: b, hourly,
       next, sameDay: !!sameDay, inTime: sameDay ? next.checkIn : null, ...doneOf(id), note: state.cleanNotes?.[id] || '', ord: a?.ord ?? null,
     };
   }
@@ -101,7 +107,7 @@ export function getCleanings(state, bookings, from, to, locationId) {
     if (!idx[x.roomId] || x.date < from || x.date > to) continue;
     const loc = idx[x.roomId].location;
     if (locationId && loc.id !== locationId) continue;
-    const next = nextAfter(x.roomId, x.date);
+    const next = nextAfter(x.roomId, x.date, null, x.time || '');
     const sameDay = next && next.start === x.date;
     map[x.id] = {
       id: x.id, date: x.date, roomId: x.roomId, room: idx[x.roomId].room, location: loc, custom: true, note: x.note || '',
@@ -119,7 +125,11 @@ export function getCleanings(state, bookings, from, to, locationId) {
   );
 }
 
-export const occupiedOn = (bookings, day) => bookings.filter((b) => !b.blocked && b.start <= day && b.end > day);
+// công suất tính theo đêm: lượt giờ không tính (xem hourlyOn)
+export const occupiedOn = (bookings, day) => bookings.filter((b) => !b.blocked && !isHourly(b) && b.start <= day && b.end > day);
+/** Lượt theo giờ bắt đầu trong ngày */
+export const hourlyOn = (bookings, day) => bookings.filter((b) => !b.blocked && isHourly(b) && b.start === day)
+  .sort((a, b) => (a.checkIn || '').localeCompare(b.checkIn || ''));
 export const arrivalsOn = (bookings, day) => bookings.filter((b) => !b.blocked && b.start === day);
 export const departuresOn = (bookings, day) => bookings.filter((b) => !b.blocked && b.end === day);
 

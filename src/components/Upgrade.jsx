@@ -22,6 +22,7 @@ const COMMON = [
 const lim = (n, unit) => (Number.isFinite(n) ? `${n} ${unit}` : `${unit} không giới hạn`);
 /** gói gợi ý: đang dùng thử -> Cơ bản; cần thêm phòng / địa điểm / nhân viên -> gói kế tiếp; còn lại -> gia hạn gói đang dùng */
 function suggest(planId, feature) {
+  if (planId === 'hourly_free' || planId === 'hourly_adv') return 'hourly_adv'; // gói Theo giờ
   if (!PAID.includes(planId)) return 'basic';
   if (['rooms', 'locations', 'members'].includes(feature)) return PAID[Math.min(PAID.length - 1, PAID.indexOf(planId) + 1)];
   return planId;
@@ -121,7 +122,7 @@ function ContactSheet({ feature, workspace, plan, onClose }) {
         {status && <p>{status}</p>}
       </div>
       {plan?.limits && (
-        <p className="tiny muted">Giới hạn gói Miễn phí: {lim(plan.limits.maxRooms, 'phòng')} · {lim(plan.limits.maxLocations, 'địa điểm')} · {lim(plan.limits.maxMembers, 'nhân viên')} · {lim(plan.limits.maxCalendars, 'lịch đồng bộ')} · tự đồng bộ mỗi {plan.limits.syncMin} phút.</p>
+        <p className="tiny muted">Giới hạn gói {plan.name}: {lim(plan.limits.maxRooms, 'phòng')} · {lim(plan.limits.maxLocations, 'địa điểm')} · {lim(plan.limits.maxMembers, 'nhân viên')} · {lim(plan.limits.maxCalendars, 'lịch đồng bộ')} · tự đồng bộ mỗi {plan.limits.syncMin} phút.</p>
       )}
       <p className="tiny muted">Hostexa đang cho dùng miễn phí, chưa bán gói trả phí. Cần thêm phòng hoặc góp ý, hãy nhắn Zalo hỗ trợ{ZALO ? ' – lời nhắn đã được copy sẵn, chỉ cần dán và gửi' : ''}.</p>
     </Sheet>

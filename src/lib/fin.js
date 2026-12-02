@@ -1,9 +1,10 @@
 // Tính toán tài chính (hàm thuần): giá đặt phòng, tổng hợp theo tháng
 import { addDays, diffDays, todayKey } from './dates.js';
 import { PLATFORMS } from './platforms.js';
+import { isHourly } from './hourly.js';
 import { coveredByDirect } from './derive.js';
 
-export const FIN_KEYS = ['settings', 'rateTable', 'dayDiscount', 'stayDiscount', 'otaListings', 'otaRates', 'otaRun', 'prices', 'expenses', 'history', 'roomMap', 'directRates', 'platformRates', 'otaManual', 'services'];
+export const FIN_KEYS = ['settings', 'rateTable', 'dayDiscount', 'stayDiscount', 'otaListings', 'otaRates', 'otaRun', 'prices', 'expenses', 'history', 'roomMap', 'directRates', 'platformRates', 'otaManual', 'services', 'hourRates'];
 export const DEFAULT_FEES = { Airbnb: 15, 'Booking.com': 15, Agoda: 18, Traveloka: 15, Expedia: 18, 'Trực tiếp': 0 };
 export const EXPENSE_GROUPS = ['Điện nước', 'Internet', 'Vật tư', 'Sửa chữa', 'Thuê nhà', 'Khác'];
 export const WEEK_NIGHTS = 7;
@@ -11,7 +12,7 @@ export const MONTH_NIGHTS = 28;
 
 export const emptyFin = () => ({
   settings: { taxOn: true, taxRate: 7, fees: { ...DEFAULT_FEES } },
-  rateTable: {}, dayDiscount: {}, stayDiscount: {}, otaListings: {}, otaRates: {}, otaRun: null, prices: {}, expenses: [], history: {}, roomMap: {}, directRates: {}, platformRates: {}, otaManual: null, services: [],
+  rateTable: {}, dayDiscount: {}, stayDiscount: {}, otaListings: {}, otaRates: {}, otaRun: null, prices: {}, expenses: [], history: {}, roomMap: {}, directRates: {}, platformRates: {}, otaManual: null, services: [], hourRates: {},
 });
 export const pickFin = (f) => {
   const e = emptyFin();
@@ -376,6 +377,7 @@ const monthEnd = (m) => { const [y, mo] = m.split('-').map(Number); const d = ne
 
 /** Số đêm của [start, end) nằm trong tháng m ("YYYY-MM") */
 export function nightsIn(b, m) {
+  if (isHourly(b)) return 0; // lượt theo giờ không phải đêm
   const a = b.start > `${m}-01` ? b.start : `${m}-01`;
   const z = b.end < monthEnd(m) ? b.end : monthEnd(m);
   return Math.max(0, diffDays(a, z));
@@ -397,6 +399,7 @@ export function monthSummary(items, fin, m) {
   let discountTotal = 0; let servicesTotal = 0; let cancelTotal = 0;
   const dueList = [];
   let nights = 0; let pricedNights = 0; let missing = 0;
+  const hourly = { count: 0, revenue: 0, services: 0 };
   const rows = [];
   for (const b of items) {
     if (b.cancelFee) {
@@ -406,6 +409,23 @@ export function monthSummary(items, fin, m) {
       revenue[b.platform] = (revenue[b.platform] || 0) + keep;
       fees[b.platform] = fees[b.platform] || 0;
       rows.push({ b, n: 0, share: 1, amount: keep, fee: 0 });
+      continue;
+    }
+    // lượt theo giờ: cả tiền vào tháng bắt đầu, không tính đêm / ADR
+    if (isHourly(b)) {
+      if (monthOf(b.start) !== m) continue;
+      hourly.count += 1;
+      const p = b.price;
+      if (p.amount == null) { missing += 1; rows.push({ b, n: 0, share: 1, amount: null, fee: null }); continue; }
+      const ext = Math.round(p.extras || 0);
+      const amount = Math.round(p.amount) + ext; const fee = Math.round(p.fee || 0);
+      discountTotal += Math.round(p.discountTotal || 0);
+      servicesTotal += ext;
+      hourly.revenue += amount; hourly.services += ext;
+      if (p.due > 0) dueList.push({ b, due: p.due, total: p.total, deposit: p.deposit });
+      revenue[b.platform] = (revenue[b.platform] || 0) + amount;
+      fees[b.platform] = (fees[b.platform] || 0) + fee;
+      rows.push({ b, n: 0, share: 1, amount, fee });
       continue;
     }
     const n = nightsIn(b, m);
@@ -451,7 +471,8 @@ export function monthSummary(items, fin, m) {
   rows.sort((a, b) => (a.b.start < b.b.start ? -1 : a.b.start > b.b.start ? 1 : 0));
   return {
     month: m, revenue: rev, fees: fee, revenueTotal, feeTotal, tax, salary, other, otherByGroup, cost,
-    profit: revenueTotal - cost, nights, adr: !fromHistory && pricedNights ? Math.round((revenueTotal - servicesTotal - cancelTotal) / pricedNights) : null,
+    profit: revenueTotal - cost, nights, adr: !fromHistory && pricedNights ? Math.round((revenueTotal - servicesTotal - cancelTotal - (hourly.revenue - hourly.services)) / pricedNights) : null,
+    hourly: fromHistory ? { count: 0, revenue: 0, services: 0 } : hourly,
     missing, rows, expenses: exp, fromHistory, history: hist || null, discountTotal: fromHistory ? 0 : discountTotal, servicesTotal: fromHistory ? 0 : servicesTotal, cancelTotal: fromHistory ? 0 : cancelTotal, dueList,
   };
 }
@@ -472,7 +493,7 @@ export function collectStats(items, m) {
   for (const b of items) {
     if (b.source !== 'manual' || b.cancelFee || b.price?.amount == null) continue;
     const p = b.price;
-    const inMonth = b.start.slice(0, 7) <= m && b.end > `${m}-01`;
+    const inMonth = isHourly(b) ? b.start.slice(0, 7) === m : b.start.slice(0, 7) <= m && b.end > `${m}-01`;
     if (!inMonth && !(p.due > 0 && b.start.slice(0, 7) < m)) continue;
     count += 1;
     total += p.total;

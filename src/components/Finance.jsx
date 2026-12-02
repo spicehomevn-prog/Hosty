@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Settings2, Upload, Plus, AlertTriangle, Revenue, Payments, Reports, Pencil, History, Users, Trash2, Pricing } from '../lib/icons.jsx';
+import { ChevronLeft, ChevronRight, Settings2, Upload, Plus, AlertTriangle, Revenue, Payments, Reports, Pencil, History, Users, Trash2, Pricing, Clock } from '../lib/icons.jsx';
 import { useStore, platformColor } from '../lib/store.jsx';
 import { useFinance } from '../lib/finance.jsx';
 import { useSession } from '../lib/session.jsx';
@@ -80,6 +80,7 @@ export default function Finance({ api }) {
         <div className="fin-stat"><span><Payments size={15} /> Chi phí</span><b>{fmtShort(s.cost)}</b></div>
         <div className="fin-stat"><span><Reports size={15} /> Giá TB/đêm</span><b>{s.adr ? fmtShort(s.adr) : '—'}</b></div>
       </div>
+      {s.hourly?.count > 0 && <p className="tiny muted fin-hour"><Clock size={13} /> Theo giờ: {s.hourly.count} lượt · {fmtVND(s.hourly.revenue)} (đã gồm trong doanh thu Trực tiếp, không tính vào giá TB/đêm)</p>}
 
       {s.missing > 0 && !s.fromHistory && (
         <div className="alert warn miss-banner">
@@ -157,7 +158,9 @@ export default function Finance({ api }) {
               <b>{idx[b.roomId]?.room.name || 'Không gắn phòng'}</b>
               {b.cancelFee
                 ? <small><span className="fin-cancel">Đã huỷ {dm(b.cancelDate)}</span>{b.start !== b.end ? ` · ${dm(b.start)} → ${dm(b.end)}` : ''} · giữ lại cọc / phí huỷ</small>
-                : <small>{b.platform} · {dm(b.start)} → {dm(b.end)}{n !== Math.round((new Date(b.end) - new Date(b.start)) / 864e5) ? ` · ${n} đêm trong tháng` : ''}</small>}
+                : b.unit === 'hour'
+                  ? <small>{b.platform} · {dm(b.start)} · theo giờ {b.checkIn}–{b.checkOut}</small>
+                  : <small>{b.platform} · {dm(b.start)} → {dm(b.end)}{n !== Math.round((new Date(b.end) - new Date(b.start)) / 864e5) ? ` · ${n} đêm trong tháng` : ''}</small>}
             </span>
             {amount == null
               ? <em className="ftag warn">Chưa có giá</em>

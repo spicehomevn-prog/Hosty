@@ -51,7 +51,7 @@ export async function approveRequest(id) {
   if (!r) throw new HttpError(404, 'Không tìm thấy yêu cầu (có thể đã được xử lý)');
   const now = Date.now();
   const ws = await createWorkspace({
-    name: r.wsName || r.name, extra: { plan: 'trial', contact: { name: r.name, phone: r.phone }, signupAt: r.at, approvedAt: now },
+    name: r.wsName || r.name, extra: { plan: r.hourly ? 'hourly_free' : 'trial', contact: { name: r.name, phone: r.phone }, signupAt: r.at, approvedAt: now },
   });
   const { account } = await createAccount({
     ws: ws.id, role: 'admin', name: r.name, username: r.phone,

@@ -111,7 +111,7 @@ function PlanPill({ plan }) {
   const end = plan.ends ? new Date(plan.ends).toLocaleDateString('vi-VN') : '';
   let text;
   if (plan.expired) text = plan.trial ? 'Đã khoá – chỉ xem' : !SHOW ? `Đã hết hạn ${end} – chỉ xem` : `Gói ${plan.name} đã hết hạn ${end} – chỉ xem`;
-  else if (plan.trial) text = `Miễn phí · tối đa ${plan.limits.maxRooms} phòng, ${plan.limits.maxCalendars} lịch`;
+  else if (plan.trial) text = `${plan.has('hourly') ? 'Theo giờ – Miễn phí' : 'Miễn phí'} · tối đa ${plan.limits.maxRooms} phòng, ${plan.limits.maxCalendars} lịch`;
   else if (plan.vip) text = SHOW ? 'Tài khoản VIP · đủ tính năng' : 'Hostexa · đủ tính năng';
   else if (!SHOW) text = `Hostexa${end ? ` · dùng tới ${end}` : ' · đang hoạt động'}${soon ? ` (còn ${plan.daysLeft} ngày)` : ''}`; // giai đoạn demo: không hiện tên gói
   else text = `Gói ${plan.name}${end ? ` · dùng tới ${end}` : ''}${soon ? ` (còn ${plan.daysLeft} ngày)` : ''}`;

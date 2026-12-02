@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Trash2, LogIn, LogOut, Moon, Ban, Revenue, Pencil } from '../lib/icons.jsx';
+import { Trash2, LogIn, LogOut, Moon, Ban, Revenue, Pencil, Clock } from '../lib/icons.jsx';
 import { useStore, uid, PLATFORMS, platformColor } from '../lib/store.jsx';
-import { roomIndex } from '../lib/derive.js';
+import { roomIndex, getBookings } from '../lib/derive.js';
+import { isHourly, hoursOf, endOf, overlaps, hourPrice, combosOf, fromMin } from '../lib/hourly.js';
 import { todayKey, addDays, diffDays, longDate } from '../lib/dates.js';
 import { Sheet, Field, toast, MoneyInput, DiscountInput } from './ui.jsx';
 import { can } from '../lib/perm.js';
@@ -49,11 +50,18 @@ function BookingDetail({ b, onClose }) {
         <h3>{info?.room.name}</h3>
         <p>{info?.location.name}{info?.location.address ? ` · ${info.location.address}` : ''}</p>
       </div>
-      <div className="bk-grid">
-        <div><LogIn size={16} /><span>Nhận phòng</span><b>{longDate(b.start)}</b><em>{b.checkIn}</em></div>
-        <div><LogOut size={16} /><span>Trả phòng</span><b>{longDate(b.end)}</b><em>{b.checkOut}</em></div>
-        <div><Moon size={16} /><span>Số đêm</span><b>{nights} đêm</b></div>
-      </div>
+      {isHourly(b) ? (
+        <div className="bk-grid">
+          <div><LogIn size={16} /><span>Ngày</span><b>{longDate(b.start)}</b><em>{b.checkIn} – {b.checkOut}{b.end > b.start ? ' (hôm sau)' : ''}</em></div>
+          <div><Clock size={16} /><span>Theo giờ</span><b>{b.combo === 'night' ? 'Qua đêm' : `${hoursOf(b)} giờ`}</b></div>
+        </div>
+      ) : (
+        <div className="bk-grid">
+          <div><LogIn size={16} /><span>Nhận phòng</span><b>{longDate(b.start)}</b><em>{b.checkIn}</em></div>
+          <div><LogOut size={16} /><span>Trả phòng</span><b>{longDate(b.end)}</b><em>{b.checkOut}</em></div>
+          <div><Moon size={16} /><span>Số đêm</span><b>{nights} đêm</b></div>
+        </div>
+      )}
       {finance && !b.blocked && <PriceBlock b={b} finance={finance} onEdit={() => (b.source === 'manual' ? setEdit(true) : setPriceOpen(true))} />}
       {!finance && !b.blocked && finLocked && <LockedRow feature="finance" title="Giá & thanh toán" sub="Giá phòng, phí sàn, đặt cọc, còn phải thu" />}
       {priceOpen && <PriceSheet b={b} onClose={() => setPriceOpen(false)} />}
@@ -187,23 +195,57 @@ function ManualForm({ data, onClose }) {
   });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const needPrice = !!finance;
+  // ---- cho thuê theo giờ (gói Theo giờ, phòng bật "Theo giờ") ----
+  const room = roomIndex(state)[f.roomId]?.room;
+  const canHour = (pl.has('hourly') && !!room?.hourly) || isHourly(data);
+  const hourly = canHour && f.unit === 'hour';
+  const combos = combosOf(finance?.fin, f.roomId);
+  const comboChips = combos.length ? combos.map((c) => ({ id: c.id, hours: c.hours, label: `${c.hours} giờ` }))
+    : [2, 3, 4].map((h) => ({ id: `h${h}`, hours: h, label: `${h} giờ` }));
+  const night = finance?.fin.hourRates?.[f.roomId]?.night || { from: '22:00', to: '10:00' };
+  const nowSlot = () => { const d = new Date(); return fromMin(Math.ceil((d.getHours() * 60 + d.getMinutes()) / 30) * 30); };
+  const setHour = (patch) => setF((x) => {
+    const n = { ...x, ...patch };
+    if (n.combo === 'night') {
+      const fromM = Number(night.from.split(':')[0]) * 60 + Number(night.from.split(':')[1] || 0);
+      const toM = Number(night.to.split(':')[0]) * 60 + Number(night.to.split(':')[1] || 0);
+      const len = (toM - fromM + 1440) % 1440 || 720;
+      return { ...n, checkIn: night.from, ...endOf(n.start, night.from, len / 60), hours: len / 60 };
+    }
+    return { ...n, ...endOf(n.start, n.checkIn, n.hours) };
+  });
+  const toHourly = () => {
+    const c = comboChips[0];
+    setHour({ unit: 'hour', start: f.start || t, checkIn: nowSlot(), combo: c.id, hours: c.hours });
+  };
+  const toNightly = () => setF({ ...f, unit: undefined, combo: undefined, hours: undefined, end: f.end > f.start ? f.end : addDays(f.start, 1), checkIn: '14:00', checkOut: '12:00' });
+  const typeEnd = (time) => setF((x) => {
+    const n = { ...x, checkOut: time, end: time > x.checkIn ? x.start : addDays(x.start, 1) };
+    const h = hoursOf(n);
+    const hit = comboChips.find((c) => c.hours === h);
+    return { ...n, hours: h, combo: hit ? hit.id : 'custom' };
+  });
+  const hourEst = hourly && finance ? hourPrice(finance.fin, f.roomId, f.start, { combo: combos.some((c) => c.id === f.combo) || f.combo === 'night' ? f.combo : 'custom', hours: f.hours }) : null;
+  // trùng giờ với khách khác của phòng (cảnh báo, không chặn)
+  const clash = hourly ? getBookings(state).filter((b) => !b.blocked && b.roomId === f.roomId && b.id !== f.id && overlaps(b, f)) : [];
   // Giá tự điền theo bảng giá Trực tiếp (Bảng giá → Trực tiếp) cho tới khi người dùng tự gõ giá
   const [auto, setAuto] = useState(!oldEntry);
-  const est = needPrice && f.platform === 'Trực tiếp' ? directEstimate(finance.fin, f.roomId, f.start, f.end) : null;
+  const est = hourly ? (hourEst?.amount ?? null) : needPrice && f.platform === 'Trực tiếp' ? directEstimate(finance.fin, f.roomId, f.start, f.end) : null;
   useEffect(() => { if (auto) setPrice(est); }, [auto, est]);
   const typePrice = (v) => { setAuto(false); setPrice(v); };
   // sửa ngày đặt phòng đã có giá -> gợi ý giá theo ngày mới (bảng giá Trực tiếp, không có thì chia theo số đêm); không tự đổi
   const oldN = data?.start && data?.end ? diffDays(data.start, data.end) : 0;
   const newN = f.end > f.start ? diffDays(f.start, f.end) : 0;
-  const redated = !!oldEntry && !!oldN && newN > 0 && (f.start !== data.start || f.end !== data.end);
+  const redated = !hourly && !isHourly(data) && !!oldEntry && !!oldN && newN > 0 && (f.start !== data.start || f.end !== data.end);
   const oldBase = oldEntry ? Number(oldEntry.base ?? oldEntry.amount) || 0 : 0;
   const suggest = !redated ? null
     : (f.platform === 'Trực tiếp' && directEstimate(finance?.fin, f.roomId, f.start, f.end)) || (oldBase ? Math.round((oldBase * newN) / oldN) : null);
   const priceOk = !needPrice || (price != null && price > 0);
-  const valid = f.roomId && f.start && f.end && f.end > f.start && priceOk;
+  const valid = f.roomId && f.start && f.end && (hourly ? hoursOf(f) > 0 : f.end > f.start) && priceOk;
   const save = () => {
     if (!valid) return;
-    const { summary, description, blocked, source, color, calendarId, ...clean } = f; // eslint-disable-line no-unused-vars
+    const { summary, description, blocked, source, color, calendarId, hourly: _h, ...all } = f; // eslint-disable-line no-unused-vars
+    const clean = hourly ? { ...all, unit: 'hour', hours: hoursOf(f) } : (({ unit, combo, hours, ...x }) => x)(all); // eslint-disable-line no-unused-vars
     const id = f.id || uid();
     dispatch({ type: 'SAVE_MANUAL', booking: { ...clean, id } });
     if (finance) {
@@ -245,9 +287,10 @@ function ManualForm({ data, onClose }) {
       {!needPrice && finLocked && <LockedRow feature="finance" title="Giá & thanh toán" sub="Giá phòng, giảm giá, dịch vụ, đặt cọc, còn phải thu" />}
       {needPrice && (
         <>
-        <Field label={<>Giá phòng (trước giảm giá) <em className="req">*</em></>} hint={!priceOk ? null : `${diffDays(f.start, f.end) > 0 ? `${diffDays(f.start, f.end)} đêm · ` : ''}${f.platform !== 'Trực tiếp' ? `phí sàn ${feePct(finance.fin, f.platform)}%` : 'không mất phí sàn'}`}>
+        <Field label={<>Giá phòng (trước giảm giá) <em className="req">*</em></>} hint={!priceOk ? null : `${hourly ? `${f.combo === 'night' ? 'Qua đêm' : `${hoursOf(f)} giờ`} · ` : diffDays(f.start, f.end) > 0 ? `${diffDays(f.start, f.end)} đêm · ` : ''}${f.platform !== 'Trực tiếp' ? `phí sàn ${feePct(finance.fin, f.platform)}%` : 'không mất phí sàn'}`}>
           <MoneyInput value={price} onChange={typePrice} placeholder="VD: 1.200.000" invalid={!priceOk} />
-          {auto && est != null && <span className="tiny muted auto-note">Tự điền theo bảng giá Trực tiếp · sửa được</span>}
+          {auto && est != null && <span className="tiny muted auto-note">{hourly ? `Tự điền theo bảng giá giờ (${hourEst?.label}) · sửa được` : 'Tự điền theo bảng giá Trực tiếp · sửa được'}</span>}
+          {hourly && est == null && <span className="tiny muted auto-note">Chưa có bảng giá giờ cho phòng này (Tài chính → Bảng giá → Giá theo giờ)</span>}
           {!priceOk && <span className="field-error">Bắt buộc nhập giá phòng để tạo đặt phòng</span>}
         </Field>
         <Field label="Giảm giá (không bắt buộc)"><DiscountInput value={discount} onChange={setDiscount} /></Field>
@@ -256,6 +299,31 @@ function ManualForm({ data, onClose }) {
           services={f.platform === 'Trực tiếp' ? finance.fin.services : null} />
         </>
       )}
+      {canHour && (
+        <div className="seg wide unit-seg" role="radiogroup" aria-label="Cách thuê">
+          <button type="button" role="radio" aria-checked={!hourly} className={!hourly ? 'on' : ''} onClick={toNightly}><Moon size={15} /> Theo đêm</button>
+          <button type="button" role="radio" aria-checked={hourly} className={hourly ? 'on' : ''} onClick={toHourly}><Clock size={15} /> Theo giờ</button>
+        </div>
+      )}
+      {hourly ? (
+        <>
+          <Field label="Gói giờ">
+            <div className="chip-row">
+              {comboChips.map((c) => <button key={c.id} type="button" className={`mini-chip ${f.combo === c.id ? 'on' : ''}`} style={{ '--pc': 'var(--violet-ink)' }} onClick={() => setHour({ combo: c.id, hours: c.hours })}>{c.label}</button>)}
+              <button type="button" className={`mini-chip ${f.combo === 'night' ? 'on' : ''}`} style={{ '--pc': 'var(--violet-ink)' }} onClick={() => setHour({ combo: 'night' })}>Qua đêm {night.from}–{night.to}</button>
+              <button type="button" className={`mini-chip ${f.combo === 'custom' ? 'on' : ''}`} style={{ '--pc': 'var(--violet-ink)' }} onClick={() => setF({ ...f, combo: 'custom' })}>Tuỳ chọn</button>
+            </div>
+          </Field>
+          <div className="grid2">
+            <Field label="Ngày"><input type="date" className="input" value={f.start} onChange={(e) => setHour({ start: e.target.value })} /></Field>
+            <Field label="Giờ nhận"><input type="time" className="input" value={f.checkIn} onChange={(e) => (f.combo === 'custom' ? setF({ ...f, checkIn: e.target.value, end: e.target.value < f.checkOut ? f.start : addDays(f.start, 1), hours: hoursOf({ ...f, checkIn: e.target.value, end: e.target.value < f.checkOut ? f.start : addDays(f.start, 1) }) }) : setHour({ checkIn: e.target.value }))} /></Field>
+            <Field label="Giờ trả" hint={f.end > f.start ? 'hôm sau' : null}><input type="time" className="input" value={f.checkOut} onChange={(e) => typeEnd(e.target.value)} /></Field>
+            <Field label="Số giờ"><div className="input static">{f.combo === 'night' ? 'Qua đêm' : `${hoursOf(f)} giờ`}</div></Field>
+          </div>
+          {hoursOf(f) <= 0 && <p className="form-error">Giờ trả phải sau giờ nhận.</p>}
+          {clash.length > 0 && <p className="form-error">Trùng giờ với {clash.map((b) => (isHourly(b) ? `lượt ${b.checkIn}–${b.checkOut}` : `khách ${b.platform} ${dmShort(b.start)}→${dmShort(b.end)}`)).join(', ')}.</p>}
+        </>
+      ) : (<>
       <div className="grid2">
         <Field label="Ngày nhận"><input type="date" className="input" value={f.start} onChange={set('start')} /></Field>
         <Field label="Ngày trả"><input type="date" className="input" value={f.end} min={addDays(f.start, 1)} onChange={set('end')} /></Field>
@@ -263,6 +331,7 @@ function ManualForm({ data, onClose }) {
         <Field label="Giờ trả"><input type="time" className="input" value={f.checkOut} onChange={set('checkOut')} /></Field>
       </div>
       {f.end <= f.start && <p className="form-error">Ngày trả phải sau ngày nhận.</p>}
+      </>)}
       {needPrice && suggest != null && suggest !== price && (
         <div className="redate-hint">
           <span>Ngày đã đổi ({oldN} → {newN} đêm). Giá phòng theo ngày mới: <b>{fmtVND(suggest)}</b></span>

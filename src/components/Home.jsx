@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RefreshCw, Settings2, LogIn, Sparkles, BedDouble, ClipboardPlus, NotebookPen, CalendarRange, AlertTriangle, Check } from '../lib/icons.jsx';
 import { useStore } from '../lib/store.jsx';
-import { getBookings, getCleanings, arrivalsOn, occupiedOn, allRooms, roomIndex } from '../lib/derive.js';
+import { getBookings, getCleanings, arrivalsOn, occupiedOn, hourlyOn, allRooms, roomIndex } from '../lib/derive.js';
 import { todayKey, longDate, addDays, dm, timeAgo, wdShort } from '../lib/dates.js';
 import { Progress } from './ui.jsx';
 import { LogoMark } from './Logo.jsx';
@@ -43,6 +43,7 @@ export default function Home({ api }) {
   const nArr = useCountUp(arrivals.length);
   const nClean = useCountUp(cleanings.length);
   const nOcc = useCountUp(occPct);
+  const hoursToday = hourlyOn(bookings, today);
   const upcoming = bookings.filter((b) => !b.blocked && b.start > today && b.start <= addDays(today, 7)).slice(0, 6);
 
   return (
@@ -140,13 +141,28 @@ export default function Home({ api }) {
         </>
       )}
 
+      {hoursToday.length > 0 && (
+        <>
+          <h2 className="section-title">Lượt theo giờ hôm nay ({hoursToday.length})</h2>
+          <div className="upcoming stagger" style={{ '--i': 7 }}>
+            {hoursToday.map((b) => (
+              <button key={b.id} className="up-item" onClick={() => api.openBooking(b)}>
+                <span className="up-date hour"><small>giờ</small><b>{b.checkIn.slice(0, 2)}h</b></span>
+                <span className="arr-main"><b>{idx[b.roomId]?.room.name}</b><small>{b.checkIn} – {b.checkOut}{b.end > b.start ? ' (hôm sau)' : ''}{b.summary ? ` · ${b.summary}` : ''}</small></span>
+                <span className="pdot lg" style={{ background: b.color }} />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
       <h2 className="section-title">Khách sắp đến (7 ngày)</h2>
       <div className="upcoming stagger" style={{ '--i': 8 }}>
         {upcoming.length === 0 && <p className="muted tiny">Chưa có khách nào trong 7 ngày tới.</p>}
         {upcoming.map((b) => (
           <button key={b.id} className="up-item" onClick={() => api.openBooking(b)}>
             <span className="up-date"><small>{wdShort(b.start)}</small><b>{b.start.slice(8)}</b></span>
-            <span className="arr-main"><b>{idx[b.roomId]?.room.name}</b><small>{b.platform} · {dm(b.start)} → {dm(b.end)}</small></span>
+            <span className="arr-main"><b>{idx[b.roomId]?.room.name}</b><small>{b.platform} · {b.hourly ? `${dm(b.start)} ${b.checkIn}–${b.checkOut} · theo giờ` : `${dm(b.start)} → ${dm(b.end)}`}</small></span>
             <span className="pdot lg" style={{ background: b.color }} />
           </button>
         ))}

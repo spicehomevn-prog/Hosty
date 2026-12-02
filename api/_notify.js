@@ -383,15 +383,17 @@ export async function stayDue(now = Date.now(), { collect = false, ctx = cronCtx
 
 /** Nội dung thông báo tổng quan buổi sáng cho 1 người */
 function dailyPayload({ u, bookings, today, dueOf, wsName = '', tag }) {
-  const outs = bookings.filter((b) => b.end === today);
-  const ins = bookings.filter((b) => b.start === today);
+  const hours = bookings.filter((b) => b.unit === 'hour' && b.start === today); // lượt theo giờ trong ngày
+  const outs = bookings.filter((b) => b.end === today && b.unit !== 'hour');
+  const ins = bookings.filter((b) => b.start === today && b.unit !== 'hour');
   const dues = bookings.filter((b) => b.source === 'manual' && b.start <= today && b.end >= today && dueOf(b) > 0);
   const dueSum = dues.reduce((a, b) => a + dueOf(b), 0);
   const money = canMoney(u) && dues.length;
   let body;
-  if (!outs.length && !ins.length && !money) body = 'Hôm nay không có lượt nhận / trả phòng nào.';
+  if (!outs.length && !ins.length && !hours.length && !money) body = 'Hôm nay không có lượt nhận / trả phòng nào.';
   else {
     const parts = [`${outs.length} lượt trả phòng`, `${ins.length} lượt nhận phòng`];
+    if (hours.length) parts.push(`${hours.length} lượt theo giờ`);
     if (canMoney(u)) parts.push(`${dues.length} khoản phải thu tiền phòng${dues.length ? ` (${fmtShort(dueSum)})` : ''}`);
     body = `Hôm nay có ${parts.slice(0, -1).join(', ')} và ${parts[parts.length - 1]}.`;
   }

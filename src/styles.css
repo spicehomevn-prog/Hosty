@@ -1694,3 +1694,30 @@ input.switch:checked::after { transform: translateX(18px); }
 @media (prefers-reduced-motion: reduce) {
   .ig, .ig *, .ig *::before { animation: none !important; }
 }
+
+/* ---- Cho thuê theo giờ ---- */
+.room-hour { display: flex; flex-direction: column; gap: 6px; }
+.room-hour .mini-chip { --pc: var(--violet-ink); display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; }
+.unit-seg { margin: 4px 0 12px; }
+.unit-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.input.static { display: flex; align-items: center; color: var(--ink-2); background: var(--soft); }
+.hr-rooms { margin: 4px 0 10px; }
+.hr-h { margin: 16px 0 4px; font-family: var(--font-head); font-size: 16px; font-weight: 600; }
+.hr-table { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.hr-row { display: grid; grid-template-columns: 72px 1fr 1fr 36px; gap: 6px; align-items: center; }
+.hr-row.head span { font-size: 12px; font-weight: 600; color: var(--muted); }
+.hr-row.two { grid-template-columns: 1fr 1fr; margin-top: 6px; }
+.hr-row.two label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.hr-row > * { min-width: 0; }
+.hr-add { margin-top: 8px; display: inline-flex; align-items: center; gap: 4px; }
+.hr-copy, .hr-copy-btn { margin-top: 16px; }
+.hr-copy { display: flex; flex-direction: column; gap: 6px; }
+.hr-copy-btn { display: inline-flex; align-items: center; gap: 6px; }
+.mhour { position: absolute; top: 5px; right: 5px; display: inline-flex; align-items: center; gap: 2px; padding: 1px 5px; border-radius: 999px; background: var(--violet-soft); color: var(--violet-ink); font-size: 10.5px; font-weight: 700; }
+.hour-chip { position: absolute; height: 20px; border-radius: 6px; background: var(--violet-soft); border: 1px dashed var(--violet-ink); color: var(--violet-ink); font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 2px; overflow: hidden; white-space: nowrap; }
+.hour-day { margin-top: 14px; padding: 14px 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.hour-day h3 { margin: 0; font-family: var(--font-head); font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.hour-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--violet-soft); text-align: left; }
+.hour-row span { color: var(--ink-2); font-size: 14px; }
+.up-date.hour { background: var(--violet-soft); color: var(--violet-ink); }
+.fin-hour { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; }

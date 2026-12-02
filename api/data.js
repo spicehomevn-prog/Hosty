@@ -4,7 +4,7 @@
 import { route, send, readBody, query, HttpError, MAX_BYTES } from './_http.js';
 import { getJSON, putJSON, ConflictError } from './_store.js';
 import { requireUser, canAccess, wsFile, signFeed, getWorkspace } from './_auth.js';
-import { planExpired, planOf, limitError } from '../src/lib/plan.js';
+import { planExpired, planOf, limitError, hasFeature } from '../src/lib/plan.js';
 import { siteUrl } from '../site.config.js';
 import { scopeData, applyMemberChange, isMember } from './_scope.js';
 
@@ -124,6 +124,14 @@ export default route(async (req, res) => {
       const old = cur?.data?.data || {};
       const limit = limitError(wsRec, data.locations, old.locations || [], data.calendars || [], old.calendars || []);
       if (limit) throw new HttpError(400, `${limit} – liên hệ Hostexa để mở thêm`, { pro: true });
+      // cho thuê theo giờ: chỉ gói Theo giờ được bật phòng theo giờ / thêm lượt giờ mới (dữ liệu cũ giữ nguyên)
+      if (!hasFeature(wsRec, 'hourly')) {
+        const oldHourRooms = new Set((old.locations || []).flatMap((l) => l.rooms || []).filter((r) => r.hourly).map((r) => r.id));
+        const oldHourBk = new Set((old.manual || []).filter((m) => m.unit === 'hour').map((m) => m.id));
+        const newRoom = (data.locations || []).flatMap((l) => l.rooms || []).some((r) => r.hourly && !oldHourRooms.has(r.id));
+        const newBk = (data.manual || []).some((m) => m.unit === 'hour' && !oldHourBk.has(m.id));
+        if (newRoom || newBk) throw new HttpError(403, 'Cho thuê theo giờ chỉ có ở gói Theo giờ – liên hệ Hostexa để chuyển gói', { pro: true });
+      }
     }
 
     const doc = { version: curVersion + 1, updatedAt: Date.now(), updatedBy: user.name || user.username, data };

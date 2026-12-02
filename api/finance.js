@@ -18,7 +18,7 @@ import { addDays } from '../src/lib/dates.js';
 import { roomScope } from './_scope.js';
 
 /** Nhân viên (kind 'staff'): chỉ xem giá đặt phòng + bảng giá của các phòng trong phạm vi – không chi phí, báo cáo, cài đặt */
-const ROOM_KEYED = ['rateTable', 'dayDiscount', 'directRates', 'platformRates', 'otaRates'];
+const ROOM_KEYED = ['rateTable', 'dayDiscount', 'directRates', 'platformRates', 'otaRates', 'hourRates'];
 async function staffPrices(req, ws) {
   const user = await requireUser(req);
   if (user.role !== 'member' || user.kind !== 'staff') throw new HttpError(403, 'Chỉ tài khoản nhân viên dùng chế độ xem giá này');
@@ -34,7 +34,7 @@ async function staffPrices(req, ws) {
   return { version: fin?.data?.version || 0, data, readOnly: true };
 }
 
-export const FIN_KEYS = ['settings', 'rateTable', 'dayDiscount', 'stayDiscount', 'otaListings', 'otaRates', 'otaRun', 'prices', 'expenses', 'history', 'roomMap', 'directRates', 'platformRates', 'otaManual', 'services'];
+export const FIN_KEYS = ['settings', 'rateTable', 'dayDiscount', 'stayDiscount', 'otaListings', 'otaRates', 'otaRun', 'prices', 'expenses', 'history', 'roomMap', 'directRates', 'platformRates', 'otaManual', 'services', 'hourRates'];
 export const finFile = (ws) => `fin/${ws}.json`;
 const pick = (d) => Object.fromEntries(FIN_KEYS.filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
 

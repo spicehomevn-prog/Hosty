@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ServicePrices } from './ServicePrices.jsx';
+import { HourRates } from './HourRates.jsx';
 import { useSession } from '../lib/session.jsx';
 import { readRows } from '../lib/report.js';
 import { downloadRateTemplate, parseRateSheet, FORM_PLATFORMS } from '../lib/directPrices.js';
@@ -15,10 +16,15 @@ import { WeekRates } from './WeekRates.jsx';
 
 /** Bảng giá: mặc định là bảng điền nhanh theo mẫu tuần; có thể chuyển sang lịch chọn ngày (giá lẻ, ngày lễ) */
 export function RateCalendar({ onClose, initialRoom, onOpenOta }) {
-  const [view, setView] = useState(initialRoom === 'services' ? 'services' : 'week');
+  const [view, setView] = useState(initialRoom === 'services' ? 'services' : initialRoom === 'hours' ? 'hours' : 'week');
+  const { state } = useStore();
+  const { plan } = useSession();
+  // gói Theo giờ + có phòng bật "Theo giờ" -> mục Giá theo giờ
+  const hourRooms = plan.has('hourly') && state.locations.some((l) => l.rooms.some((r) => r.hourly));
   if (view === 'services') return <ServicePrices onClose={onClose} onBack={() => setView('week')} />;
+  if (view === 'hours') return <HourRates onClose={onClose} onBack={() => setView('week')} />;
   return view === 'week'
-    ? <WeekRates onClose={onClose} initialRoom={initialRoom} onOpenOta={onOpenOta} onDays={() => setView('days')} onServices={() => setView('services')} />
+    ? <WeekRates onClose={onClose} initialRoom={initialRoom} onOpenOta={onOpenOta} onDays={() => setView('days')} onServices={() => setView('services')} onHours={hourRooms ? () => setView('hours') : null} />
     : <RateCalendarDays onClose={onClose} initialRoom={initialRoom} onOpenOta={onOpenOta} onWeek={() => setView('week')} />;
 }
 

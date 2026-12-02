@@ -10,6 +10,7 @@ import { verifyFeed, wsFile } from './_auth.js';
 import { eventsOf } from './_feeds.js';
 import { isBlockEvent } from '../src/lib/ical.js';
 import { GENERIC } from '../src/lib/derive.js';
+import { isHourly, nightsBlockedByHour } from '../src/lib/hourly.js';
 
 const CRLF = '\r\n';
 const ymd = (k) => k.replace(/-/g, '');
@@ -172,7 +173,13 @@ export default async function handler(req, res) {
     };
     for (const l of lists) if (l.cal.id !== p.x) for (const e of l.events) if (!isEcho(l.cal.id, e)) add(e.start, e.end);
     // đặt phòng trực tiếp luôn được xuất
-    for (const m of data.manual || []) if (m.roomId === p.r) add(m.start, m.end, { skipOwn: false });
+    // lượt theo giờ: chỉ chặn các đêm bị trùng giờ (khung đêm theo giờ nhận / trả của lịch sàn nhận link)
+    const ref = cals.find((c) => c.id === p.x) || cals[0] || {};
+    for (const m of data.manual || []) {
+      if (m.roomId !== p.r) continue;
+      if (isHourly(m)) for (const d of nightsBlockedByHour(m, ref.checkIn || '14:00', ref.checkOut || '12:00')) add(d, nextDay(d), { skipOwn: false });
+      else add(m.start, m.end, { skipOwn: false });
+    }
 
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const lines = [
