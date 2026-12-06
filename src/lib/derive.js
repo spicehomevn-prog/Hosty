@@ -158,6 +158,12 @@ export function cleaningStatus(c) {
 }
 
 /** Nội dung copy thẻ dọn phòng để gửi Zalo/Messenger cho nhân viên */
+/** Tên phòng khi copy gửi người khác: thêm chữ "Phòng" nếu tên chưa có (101 -> Phòng 101, Phòng 202 giữ nguyên) */
+export const roomLabel = (name = '') => {
+  const n = String(name).trim();
+  return /^ph[òo]ng\b/i.test(n) ? n : `Phòng ${n}`.trim();
+};
+
 export function cleaningText(state, cards, { title, notes = {} } = {}) {
   // mẫu copy gọn: không icon, chỉ giữ ⚠️ (gấp) và 📝 (ghi chú); mỗi ngày ghi đúng 1 lần
   const lines = [];
@@ -176,7 +182,7 @@ export function cleaningText(state, cards, { title, notes = {} } = {}) {
         // gọn: chỉ nhắc khách tiếp theo khi họ nhận phòng ngay trong ngày (gấp)
         const urgent = c.sameDay ? ` ⚠️ Gấp, khách nhận ${c.inTime}` : '';
         const what = c.custom ? `dọn${c.outTime ? ` lúc ${c.outTime}` : ''}` : `trả ${c.outTime}`;
-        lines.push(`- ${c.room.name}: ${what}${c.done ? ' (đã dọn)' : ''}${urgent}`);
+        lines.push(`- ${roomLabel(c.room.name)}: ${what}${c.done ? ' (đã dọn)' : ''}${urgent}`);
         if (c.note) lines.push(`   📝 ${c.note}`);
       }
     }

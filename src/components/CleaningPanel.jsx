@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, X, Check, LogIn, LogOut, BedDouble, NotebookPen, Sparkles, ArrowRight, MapPin, Pencil, Plus, Trash2, History, ChevronDown } from '../lib/icons.jsx';
 import { useStore, uid } from '../lib/store.jsx';
-import { getCleanings, cleaningStatus, cleaningText, copyText, arrivalsOn, departuresOn, occupiedOn, roomIndex } from '../lib/derive.js';
+import { getCleanings, cleaningStatus, cleaningText, roomLabel, copyText, arrivalsOn, departuresOn, occupiedOn, roomIndex } from '../lib/derive.js';
 import { dm, longDate, monthTitle, wdLong, wdShort, todayKey } from '../lib/dates.js';
 import { toast, Progress, Sheet, Field } from './ui.jsx';
 import { reducedMotion } from '../lib/motion.js';
@@ -46,7 +46,7 @@ export function CleaningCard({ c, compact, showDate, onEdit, sort }) {
   useEffect(() => () => clearTimeout(timer.current), []);
   const st = cleaningStatus(c);
   const copyOne = async () => {
-    const ok = await copyText(cleaningText(state, [c], { title: `DỌN PHÒNG – ${c.room.name}`, notes: {} }));
+    const ok = await copyText(cleaningText(state, [c], { title: `DỌN PHÒNG – ${roomLabel(c.room.name)}`, notes: {} }));
     toast(ok ? 'Đã copy thẻ dọn phòng' : 'Không copy được');
   };
   const toggle = () => {
