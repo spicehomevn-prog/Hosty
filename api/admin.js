@@ -2,14 +2,16 @@
 // GET  /api/admin                         -> { workspaces, accounts, requests (yêu cầu dùng thử chờ duyệt) }
 // POST /api/admin { action, ... }         (xem các case bên dưới)
 import { route, send, readBody, HttpError } from './_http.js';
-import { updateJSON, delJSON } from './_store.js';
+import { updateJSON } from './_store.js';
 import {
   requireUser, requireOwner, loadAccounts, loadWorkspaces, publicAccount, hashPassword, randomPassword, validUsername,
-  ACCOUNTS, WORKSPACES, wsFile,
+  ACCOUNTS, WORKSPACES,
 } from './_auth.js';
 import { createAccount, createWorkspace, RESERVED } from './_accounts.js';
 import { cleanLocations } from './_scope.js';
 import { loadRequests, publicRequest, approveRequest, rejectRequest } from './_trials.js';
+import { purgeWorkspace } from './_delete.js';
+import { inactiveState } from '../src/lib/inactive.js';
 import { PLANS, PAID_ALL, COMBOS, comboPrice, planId } from '../src/lib/plan.js';
 
 /** Cộng n tháng (theo lịch, giờ VN) vào mốc ms */
@@ -28,7 +30,7 @@ export default route(async (req, res) => {
 
   if (req.method === 'GET') {
     const [{ workspaces }, { accounts }, requests] = await Promise.all([loadWorkspaces({ fresh: true }), loadAccounts({ fresh: true }), loadRequests()]);
-    return send(res, 200, { workspaces, accounts: accounts.map(publicAccount), requests: requests.map(publicRequest) });
+    return send(res, 200, { workspaces, accounts: accounts.map((a) => ({ ...publicAccount(a), lastSeen: a.lastSeen || 0 })), requests: requests.map(publicRequest) });
   }
   if (req.method !== 'POST') { res.setHeader('Allow', 'GET, POST'); throw new HttpError(405, 'Method not allowed'); }
 
@@ -57,11 +59,28 @@ export default route(async (req, res) => {
       return send(res, 200, { workspace: ws });
     }
     case 'delete-ws': {
-      await updateJSON(WORKSPACES, (d) => ({ ...d, workspaces: d.workspaces.filter((w) => w.id !== b.id) }), { workspaces: [] });
-      await updateJSON(ACCOUNTS, (d) => ({ ...d, accounts: d.accounts.filter((a) => a.ws !== b.id) }), { accounts: [] });
-      await delJSON(wsFile(b.id));
-      await delJSON(`fin/${b.id}.json`);
+      await purgeWorkspace(String(b.id || ''));
       return send(res, 200, { ok: true });
+    }
+    // cơ sở gói Miễn phí không hoạt động đủ 30 ngày: chủ hệ thống xoá thủ công (chặn xoá nhầm cơ sở còn hoạt động / gói khác)
+    case 'purge-ws': {
+      const id = String(b.id || '');
+      const [{ workspaces }, { accounts }] = await Promise.all([loadWorkspaces({ fresh: true }), loadAccounts({ fresh: true })]);
+      const w = workspaces.find((x) => x.id === id);
+      if (!w) throw new HttpError(404, 'Không tìm thấy cơ sở');
+      if (inactiveState(w, accounts.filter((a) => a.ws === id)) !== 'due') throw new HttpError(400, 'Chỉ xoá được cơ sở gói Miễn phí không hoạt động đủ 30 ngày');
+      return send(res, 200, await purgeWorkspace(id));
+    }
+    // đã nhắn người dùng (Zalo) trước khi xoá
+    case 'mark-inactive-notified': {
+      let ws;
+      await updateJSON(WORKSPACES, (d) => {
+        ws = d.workspaces.find((w) => w.id === b.id);
+        if (!ws) throw new HttpError(404, 'Không tìm thấy cơ sở');
+        ws.inactiveNotifiedAt = Date.now();
+        return d;
+      }, { workspaces: [] });
+      return send(res, 200, { workspace: ws });
     }
     // gói của cơ sở: { id, plan: trial | basic | advanced | premium | vip }
     case 'set-plan': {

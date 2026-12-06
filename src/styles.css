@@ -1596,7 +1596,7 @@ input.switch:checked::after { transform: translateX(18px); }
 .req-banner { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--violet-soft); color: var(--violet-ink); border: 2px solid var(--violet); border-radius: var(--r); padding: 14px 16px; margin: 0 0 14px; }
 .req-banner span { flex: 1; display: grid; gap: 2px; }
 .req-banner small { color: var(--ink-2); }
-.req-row .btn.tiny.primary, .approved-card .btn.tiny.primary { background: var(--nav); color: #fff; border-color: var(--nav); }
+.req-row .btn.tiny.primary, .approved-card .btn.tiny.primary, .idle-compose .btn.tiny.primary { background: var(--nav); color: #fff; border-color: var(--nav); }
 
 /* ---- Hướng dẫn cài app ra màn hình chính (InstallGuide.jsx) ---- */
 .ig { position: fixed; inset: 0; z-index: 90; background: var(--grad-soft); display: flex; flex-direction: column; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; animation: fade .3s ease; }
@@ -1763,3 +1763,10 @@ input.switch:checked::after { transform: translateX(18px); }
 .ical-bar b { color: #6E1534; }
 .ical-bar ul { margin: 0; padding-left: 18px; }
 .ical-bar .btn { align-self: flex-start; }
+.idle-ws { border: 2px solid var(--yellow-ink, #C98A12); }
+.idle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px dashed var(--line); }
+.idle-row .idle-due { color: var(--pink-ink); font-weight: 700; }
+.idle-compose { flex-basis: 100%; display: grid; gap: 8px; }
+.idle-compose textarea { font-size: 13.5px; line-height: 1.45; resize: vertical; }
+.btn.tiny.danger { color: var(--pink-ink); border-color: var(--pink-ink); }
+.idle-compose a.btn { text-decoration: none; }

@@ -165,6 +165,23 @@ async function clearFail(u, ip) {
 }
 const TOKEN_DAYS_OWNER = 7; // phiên Chủ hệ thống ngắn hơn (thấy dữ liệu mọi cơ sở)
 
+/** Ghi lần mở app gần nhất (lastSeen) – tối đa 1 lần / 12 giờ / tài khoản để không ghi Blob mỗi request. Chủ hệ thống bỏ qua. */
+const SEEN_EVERY = 12 * 3600e3;
+const seenMem = new Map();
+export async function touchSeen(userId, now = Date.now()) {
+  if (!userId || userId === 'owner') return;
+  if ((seenMem.get(userId) || 0) > now - SEEN_EVERY) return;
+  seenMem.set(userId, now);
+  try {
+    await updateJSON(ACCOUNTS, (d) => {
+      const a = (d?.accounts || []).find((x) => x.id === userId);
+      if (!a || (a.lastSeen || 0) > now - SEEN_EVERY) return d;
+      a.lastSeen = now;
+      return d;
+    }, { accounts: [] });
+  } catch (e) { seenMem.delete(userId); console.error('touchSeen', e.message); }
+}
+
 /** Đăng nhập: trả về { token, user } hoặc ném lỗi 401 / 429. ip: địa chỉ người gọi (để khoá theo IP) */
 export async function login(username, password, { ip = '' } = {}) {
   secret();
@@ -191,6 +208,7 @@ export async function login(username, password, { ip = '' } = {}) {
   if (!acc || !(await checkPassword(String(password || ''), acc.salt, acc.passHash))) throw await bad();
   if (acc.disabled) throw new HttpError(403, 'Tài khoản đã bị khoá. Liên hệ quản trị viên.');
   if (fs) await clearFail(u, ip);
+  await touchSeen(acc.id);
   return { token: sign({ uid: acc.id, tv: acc.tokenVersion || 0, exp: Date.now() + TOKEN_DAYS * 864e5 }), user: publicAccount(acc) };
 }
 async function fail() {
@@ -229,7 +247,7 @@ export async function workspacesFor(user, { fresh = false } = {}) {
   const { workspaces } = await loadWorkspaces({ fresh });
   if (user.role === 'owner') return workspaces;
   // người trong cơ sở: không gửi lịch sử thanh toán / thông tin người đăng ký
-  return workspaces.filter((w) => w.id === user.ws).map(({ payments, contact, ...w }) => w); // eslint-disable-line no-unused-vars
+  return workspaces.filter((w) => w.id === user.ws).map(({ payments, contact, inactiveNotifiedAt, ...w }) => w); // eslint-disable-line no-unused-vars
 }
 
 export { checkPassword };

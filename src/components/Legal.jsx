@@ -32,7 +32,7 @@ function Privacy() {
 
       <h2>1. Dữ liệu chúng tôi thu thập</h2>
       <ul>
-        <li><b>Yêu cầu đăng ký và tài khoản:</b> họ tên, số điện thoại Zalo (dùng làm tên đăng nhập và để chúng tôi liên hệ kích hoạt), tên cơ sở, mật khẩu (chỉ lưu dạng băm, không đọc lại được), thời điểm bạn đồng ý Điều khoản và Chính sách này. Yêu cầu bị từ chối được xoá ngay.</li>
+        <li><b>Yêu cầu đăng ký và tài khoản:</b> họ tên, số điện thoại Zalo (dùng làm tên đăng nhập và để chúng tôi liên hệ kích hoạt), tên cơ sở, mật khẩu (chỉ lưu dạng băm, không đọc lại được), thời điểm bạn đồng ý Điều khoản và Chính sách này, thời điểm mở ứng dụng gần nhất của từng tài khoản (để nhận biết cơ sở không còn sử dụng, mục 7). Yêu cầu bị từ chối được xoá ngay.</li>
         <li><b>Dữ liệu cơ sở do bạn nhập:</b> địa điểm, phòng, lịch đặt phòng (kể cả tên khách, ghi chú, số điện thoại khách nếu bạn nhập), thẻ dọn phòng, task, giá phòng, thu chi và các khoản thanh toán của cơ sở, đường dẫn lịch iCal của các sàn.</li>
         <li><b>Tài khoản nhân viên:</b> tên, tên đăng nhập, vai trò và địa điểm được giao do quản trị cơ sở tạo.</li>
         <li><b>Thông báo đẩy (nếu bạn bật):</b> địa chỉ nhận thông báo của trình duyệt, loại thiết bị và tuỳ chọn thông báo.</li>
@@ -62,7 +62,7 @@ function Privacy() {
       <p>Như vậy dữ liệu của bạn được xử lý và lưu trên hệ thống đặt ở nước ngoài (chuyển dữ liệu xuyên biên giới). Chúng tôi chỉ dùng các nhà cung cấp trên cho mục đích vận hành dịch vụ.</p>
 
       <h2>5. Thời gian lưu trữ</h2>
-      <p>Dữ liệu được lưu trong thời gian tài khoản còn tồn tại. Khi bạn xoá tài khoản, dữ liệu bị xoá như mục 7. Bản lưu bạn tự xuất ra file (nút "Xuất dữ liệu") nằm trên thiết bị của bạn, Hostexa không quản lý được.</p>
+      <p>Dữ liệu được lưu trong thời gian tài khoản còn tồn tại. Khi bạn xoá tài khoản, hoặc cơ sở gói Miễn phí không hoạt động 30 ngày liên tiếp bị xoá, dữ liệu bị xoá như mục 7. Bản lưu bạn tự xuất ra file (nút "Xuất dữ liệu") nằm trên thiết bị của bạn, Hostexa không quản lý được.</p>
 
       <h2>6. Quyền của bạn</h2>
       <p>Bạn có quyền được biết, đồng ý hoặc rút lại đồng ý, xem, chỉnh sửa, xin cung cấp bản sao, hạn chế hoặc phản đối xử lý, xoá dữ liệu, khiếu nại và yêu cầu bồi thường theo quy định. Cách thực hiện:</p>
@@ -75,6 +75,7 @@ function Privacy() {
 
       <h2>7. Xoá tài khoản và dữ liệu</h2>
       <p>Khi quản trị duy nhất của một cơ sở xoá tài khoản, <b>toàn bộ cơ sở bị xoá vĩnh viễn</b>: lịch đặt phòng, thẻ dọn phòng, task, dữ liệu tài chính, mọi tài khoản nhân viên của cơ sở, thiết bị nhận thông báo và số điện thoại trong sổ chống đăng ký hàng loạt. Việc này không khôi phục được. Nhân viên xoá tài khoản chỉ mất tài khoản của chính mình; dữ liệu cơ sở vẫn giữ nguyên.</p>
+      <p><b>Cơ sở gói Miễn phí không hoạt động:</b> nếu suốt 30 ngày liên tiếp không có tài khoản nào của cơ sở mở ứng dụng, cơ sở được xem là không hoạt động. Chúng tôi nhắc trước 2 ngày (thông báo trong ứng dụng nếu bạn đã bật, và/hoặc tin nhắn Zalo tới số bạn đăng ký), sau đó có thể xoá toàn bộ cơ sở như đoạn trên. Gói trả phí còn hạn không áp dụng. Bạn mở ứng dụng bất kỳ lúc nào trước đó là cơ sở được giữ lại.</p>
 
       <h2>8. Bảo mật</h2>
       <p>Mật khẩu được băm bằng thuật toán scrypt; kết nối dùng HTTPS; phân quyền theo vai trò và địa điểm được lọc ngay ở máy chủ; dữ liệu tài chính chỉ quản trị cơ sở xem được; đăng nhập sai nhiều lần bị khoá tạm thời. Không có hệ thống nào an toàn tuyệt đối. Nếu xảy ra sự cố ảnh hưởng đến dữ liệu của bạn, chúng tôi sẽ thông báo cho bạn và cơ quan có thẩm quyền theo quy định.</p>
@@ -113,9 +114,9 @@ function Terms() {
 
       <h2>4. Gói Miễn phí</h2>
       <ul>
-        <li>Hostexa hiện cung cấp gói <b>Miễn phí</b>, <b>không thu phí và không giới hạn thời gian</b>. Bạn gửi yêu cầu đăng ký (họ tên, số điện thoại Zalo, mật khẩu tự đặt); tài khoản chỉ hoạt động sau khi được duyệt.</li>
+        <li>Hostexa hiện cung cấp gói <b>Miễn phí</b>, <b>không thu phí và không giới hạn thời gian sử dụng</b>. Bạn gửi yêu cầu đăng ký (họ tên, số điện thoại Zalo, mật khẩu tự đặt); tài khoản chỉ hoạt động sau khi được duyệt.</li>
         <li>Gói Miễn phí giới hạn số phòng, địa điểm, nhân viên, số lịch đồng bộ và chu kỳ tự đồng bộ như hiển thị trong ứng dụng. Cần mở thêm, bạn liên hệ hỗ trợ.</li>
-        <li>Dữ liệu được giữ cho tới khi bạn xoá tài khoản.</li>
+        <li>Dữ liệu được giữ cho tới khi bạn xoá tài khoản, trừ khi cơ sở không hoạt động: nếu không ai trong cơ sở mở ứng dụng trong <b>30 ngày liên tiếp</b>, cơ sở và dữ liệu có thể bị xoá. Chúng tôi nhắc trước 2 ngày bằng thông báo trong ứng dụng (nếu bạn đã bật) và/hoặc tin nhắn Zalo; chỉ cần mở ứng dụng là cơ sở được giữ lại. Gói trả phí còn hạn không áp dụng. Bạn nên xuất dữ liệu sao lưu định kỳ (nút "Xuất dữ liệu").</li>
         <li>Khi Hostexa bắt đầu thu phí, chúng tôi sẽ thông báo trước bảng giá và điều kiện; bạn được chọn tiếp tục hoặc ngừng sử dụng, không tự động bị tính tiền.</li>
       </ul>
 
@@ -126,7 +127,7 @@ function Terms() {
       <p>Chúng tôi cố gắng giữ dịch vụ hoạt động ổn định nhưng không cam kết không gián đoạn. Trong phạm vi pháp luật cho phép, với gói Miễn phí, Hostexa không bồi thường thiệt hại gián tiếp phát sinh từ việc sử dụng dịch vụ. Điều khoản này không loại trừ các quyền mà pháp luật bảo vệ người tiêu dùng đã bảo đảm cho bạn.</p>
 
       <h2>7. Tạm khoá và chấm dứt</h2>
-      <p>Chúng tôi có thể tạm khoá tài khoản vi phạm điều khoản và sẽ thông báo lý do. Bạn có thể xoá tài khoản bất cứ lúc nào (Cơ sở → Tài khoản → Xoá tài khoản); dữ liệu bị xoá theo Chính sách bảo mật, mục 7.</p>
+      <p>Chúng tôi có thể tạm khoá tài khoản vi phạm điều khoản và sẽ thông báo lý do. Bạn có thể xoá tài khoản bất cứ lúc nào (Cơ sở → Tài khoản → Xoá tài khoản); dữ liệu bị xoá theo Chính sách bảo mật, mục 7. Cơ sở gói Miễn phí không hoạt động 30 ngày liên tiếp có thể bị xoá theo mục 4.</p>
 
       <h2>8. Thay đổi điều khoản và luật áp dụng</h2>
       <p>Khi điều khoản thay đổi, chúng tôi cập nhật ngày áp dụng và thông báo trong ứng dụng nếu thay đổi quan trọng; tiếp tục dùng sau khi thông báo nghĩa là bạn chấp nhận. Điều khoản chịu sự điều chỉnh của pháp luật Việt Nam. Tranh chấp được ưu tiên giải quyết qua thương lượng; không đạt thì giải quyết tại Toà án có thẩm quyền ở Việt Nam.</p>

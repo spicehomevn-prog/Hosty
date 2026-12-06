@@ -3,7 +3,7 @@
 // PUT /api/data { ws, baseVersion, data }   -> { version, updatedAt }   (409 nếu bản trên máy chủ đã đổi)
 import { route, send, readBody, query, HttpError, MAX_BYTES } from './_http.js';
 import { getJSON, putJSON, ConflictError } from './_store.js';
-import { requireUser, canAccess, wsFile, signFeed, getWorkspace } from './_auth.js';
+import { requireUser, canAccess, wsFile, signFeed, getWorkspace, touchSeen } from './_auth.js';
 import { planExpired, planOf, limitError } from '../src/lib/plan.js';
 import { siteUrl } from '../site.config.js';
 import { scopeData, applyMemberChange, isMember } from './_scope.js';
@@ -80,6 +80,7 @@ export default route(async (req, res) => {
   if (req.method === 'GET') {
     const ws = query(req).get('ws');
     if (!ws || !canAccess(user, ws)) throw new HttpError(403, 'Không có quyền với cơ sở này');
+    if (!query(req).get('links')) await touchSeen(user.id); // mở app / đồng bộ = còn hoạt động (cơ sở Miễn phí không bị xoá vì bỏ quên)
     const cur = await getJSON(wsFile(ws), { etag: false });
     if (query(req).get('links')) return send(res, 200, { links: exportLinks(req, user, ws, cur?.data?.data) });
     if (!cur) return send(res, 200, { version: 0, updatedAt: 0, updatedBy: '', data: null });

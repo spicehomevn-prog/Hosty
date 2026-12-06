@@ -6,7 +6,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { route, send, readBody, query, HttpError } from './_http.js';
 import { requireUser, canAccess, envClean, wsExists, requireFeature } from './_auth.js';
 import {
-  vapidKeys, pushSubscribe, pushUnsubscribe, pushInfo, pushSend, pushDue, pushSetPrefs, stayDue, dailyNow, saveRun, loadRun, cronCtx, inboxList,
+  vapidKeys, pushSubscribe, pushUnsubscribe, pushInfo, pushSend, pushDue, pushSetPrefs, stayDue, inactiveDue, dailyNow, saveRun, loadRun, cronCtx, inboxList,
 } from './_notify.js';
 
 const dailyTry = new Map(); // giới hạn nút "Gửi tổng quan ngay" (theo phiên máy chủ)
@@ -46,9 +46,12 @@ export default route(async (req, res) => {
     try { tasks = await pushDue(at, ctx); } catch (e) { console.error('pushDue', e); errors.push(`Nhắc task: ${String(e.message).slice(0, 120)}`); }
     try { stays = await stayDue(at, { ctx }); } catch (e) { console.error('stayDue', e); errors.push(`Tổng quan / nhận–trả phòng: ${String(e.message).slice(0, 120)}`); }
     errors.push(...(stays.errors || []));
-    const sent = (tasks.sent || 0) + (stays.sent || 0);
+    let idle = { sent: 0, warned: 0, due: 0 };
+    try { idle = await inactiveDue(at, { ctx }); } catch (e) { console.error('inactiveDue', e); errors.push(`Cơ sở không hoạt động: ${String(e.message).slice(0, 120)}`); }
+    errors.push(...(idle.errors || []));
+    const sent = (tasks.sent || 0) + (stays.sent || 0) + (idle.sent || 0);
     // chỉ ghi nhật ký khi lượt này có việc (gửi / lỗi / trạng thái tổng quan) – tránh đọc-ghi Blob mỗi 5 phút
-    const notices = (tasks.reminders || 0) + (stays.notices || 0);
+    const notices = (tasks.reminders || 0) + (stays.notices || 0) + (idle.warned || 0) + (idle.due || 0);
     if (sent || notices || errors.length || Object.keys(stays.daily || {}).length) {
       await saveRun({ at, sent, notices, errors: errors.slice(0, 5) }, stays.daily || {});
     }

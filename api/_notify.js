@@ -8,7 +8,7 @@
 import { roomScope, isCleanerUser } from './_scope.js';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { getJSON, putJSON, updateJSON, delJSON, ConflictError } from './_store.js';
-import { envClean, loadAccounts, wsFile } from './_auth.js';
+import { envClean, loadAccounts, wsFile, ACCOUNTS } from './_auth.js';
 import { HttpError } from './_http.js';
 import { taskInstances, remindName } from '../src/lib/tasks.js';
 import { addDays } from '../src/lib/dates.js';
@@ -16,6 +16,7 @@ import { getBookings } from '../src/lib/derive.js';
 import { balanceDue } from '../src/lib/fin.js';
 import { fmtShort } from '../src/lib/money.js';
 import { icalMismatch } from '../src/lib/platforms.js';
+import { inactiveState, inactiveDays, INACTIVE_DAYS } from '../src/lib/inactive.js';
 import { eventsOf } from './_feeds.js';
 import { loadWorkspaces } from './_auth.js';
 import { hasFeature, planExpired } from '../src/lib/plan.js';
@@ -400,6 +401,66 @@ export async function stayDue(now = Date.now(), { collect = false, ctx = cronCtx
     await updateJSON(SENT, (d) => Object.fromEntries(Object.entries({ ...(d || {}), ...fresh }).filter(([, t]) => t > cut)), {});
   }
   return { sent, notices: Object.keys(fresh).length, errors, daily, ...(collect ? { log } : {}) };
+}
+
+/**
+ * Cơ sở gói Miễn phí không hoạt động (mỗi ngày 1 lần, 09:00–09:20 giờ VN; cron trễ tới 20 phút vẫn kịp):
+ *  - tài khoản chưa có lastSeen (tạo trước khi có tính năng) được ghi lastSeen = hôm nay, để không bị tính 30 ngày ngay khi triển khai
+ *  - 28 ≤ số ngày < 30: nhắc admin của cơ sở (Web Push + hộp thông báo), mỗi người 1 lần
+ *  - đủ 30 ngày: báo chủ hệ thống 1 lần cho mỗi cơ sở (xoá thủ công trong Quản lý tài khoản)
+ */
+export async function inactiveDue(now = Date.now(), { collect = false, ctx = cronCtx() } = {}) {
+  const log = [];
+  const today = new Date(now + 7 * 3600e3).toISOString().slice(0, 10);
+  if (!(now >= fireAt(today, '09:00', 0) && now < fireAt(today, '09:20', 0))) return { sent: 0, warned: 0, due: 0, errors: [] };
+  const { accounts: raw } = await loadAccounts({ fresh: true });
+  if (raw.some((a) => !a.lastSeen)) {
+    await updateJSON(ACCOUNTS, (d) => { for (const a of d?.accounts || []) if (!a.lastSeen) a.lastSeen = now; return d; }, { accounts: [] });
+  }
+  const accounts = raw.map((a) => ({ ...a, lastSeen: a.lastSeen || now }));
+  const wss = await ctx.workspaces();
+  const sentLog = await ctx.sent();
+  const fresh = {}; const errors = []; const pending = [];
+  const dueNames = [];
+  for (const w of wss) {
+    const mine = accounts.filter((a) => a.ws === w.id && !a.disabled);
+    const st = inactiveState(w, mine, now);
+    if (!st) continue;
+    const days = inactiveDays(mine, now);
+    if (st === 'warn') {
+      for (const a of mine.filter((x) => x.role === 'admin')) {
+        const k = `${w.id}:inact28:${a.id}`;
+        if (sentLog[k] || fresh[k]) continue;
+        pending.push({ k, uid: a.id, ws: w.id, payload: {
+          title: '⚠️ Cơ sở sẽ bị xoá sau 2 ngày',
+          body: `Bạn chưa mở Hostexa gần ${INACTIVE_DAYS} ngày. Cơ sở gói Miễn phí không hoạt động ${INACTIVE_DAYS} ngày sẽ bị xoá cùng dữ liệu. Mở app để giữ lại.`,
+          tag: `inact-${w.id}`, url: '/?tab=home',
+        } });
+      }
+    } else {
+      const k = `inact30:${w.id}`;
+      if (!sentLog[k] && !fresh[k]) { fresh[k] = now; dueNames.push(`${w.name || w.id} (${days} ngày)`); }
+    }
+  }
+  let sent = 0;
+  if (dueNames.length) {
+    const payload = { title: `🗂️ ${dueNames.length} cơ sở Miễn phí không hoạt động 30 ngày`, body: dueNames.slice(0, 4).join(', ').slice(0, 170), tag: 'inact-due', url: '/?tab=admin' };
+    if (collect) log.push({ uid: 'owner', ...payload });
+    try { const r = await pushSend('owner', null, payload, null, { inbox: false }); sent += r.sent; } catch (e) { errors.push(`Báo chủ hệ thống: ${String(e.message).slice(0, 80)}`); }
+  }
+  for (const it of pending) {
+    if (collect) log.push({ uid: it.uid, ...it.payload });
+    let r;
+    try { r = await pushSend(it.uid, it.ws, it.payload, null, { inbox: true }); } catch (e) { r = { sent: 0, errors: [String(e.message).slice(0, 80)], devices: 1 }; }
+    sent += r.sent;
+    if (r.sent > 0 || !r.devices) fresh[it.k] = now; // người chưa bật thông báo đẩy: không thử lại mỗi ngày
+    if (r.errors?.length) errors.push(`${it.payload.title}: ${r.errors[0]}`);
+  }
+  if (Object.keys(fresh).length) {
+    const cut = now - 3 * 864e5;
+    await updateJSON(SENT, (d) => Object.fromEntries(Object.entries({ ...(d || {}), ...fresh }).filter(([, t]) => t > cut)), {});
+  }
+  return { sent, warned: pending.length, due: dueNames.length, errors, ...(collect ? { log } : {}) };
 }
 
 /** Nội dung thông báo tổng quan buổi sáng cho 1 người */

@@ -289,7 +289,7 @@ export default function CleaningPanel({ api, bookings, locId, from, to, view, an
 
   const copyAll = async () => {
     const notes = Object.fromEntries(Object.entries(state.notes).filter(([d]) => d >= a && d <= b));
-    const ok = await copyText(cleaningText(state, cards, { title: `LỊCH DỌN PHÒNG – ${subtitle}`, notes }));
+    const ok = await copyText(cleaningText(state, cards, { title: selected ? 'LỊCH DỌN PHÒNG' : `LỊCH DỌN PHÒNG – ${subtitle}`, notes }));
     toast(ok ? `Đã copy ${cards.length} thẻ dọn phòng` : 'Không copy được');
   };
 

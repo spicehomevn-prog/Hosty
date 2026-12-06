@@ -159,24 +159,24 @@ export function cleaningStatus(c) {
 
 /** Nội dung copy thẻ dọn phòng để gửi Zalo/Messenger cho nhân viên */
 export function cleaningText(state, cards, { title, notes = {} } = {}) {
+  // mẫu copy gọn: không icon, chỉ giữ ⚠️ (gấp) và 📝 (ghi chú); mỗi ngày ghi đúng 1 lần
   const lines = [];
-  if (title) lines.push(`🧹 ${title}`);
-  if (state.property?.name) lines.push(`🏡 ${state.property.name}`);
+  if (title) lines.push(title);
+  if (state.property?.name) lines.push(state.property.name);
   const byDate = {};
   for (const c of cards) (byDate[c.date] ||= []).push(c);
   const dates = Object.keys({ ...byDate }).sort();
   for (const date of dates) {
-    lines.push('', `📅 ${longDate(date)}`);
+    lines.push('', longDate(date));
     const byLoc = {};
     for (const c of byDate[date]) (byLoc[c.location.name] ||= []).push(c);
     for (const [locName, list] of Object.entries(byLoc)) {
-      if (state.locations.length > 1) lines.push(`📍 ${locName}`);
+      if (state.locations.length > 1) lines.push(locName);
       for (const c of list) {
         // gọn: chỉ nhắc khách tiếp theo khi họ nhận phòng ngay trong ngày (gấp)
         const urgent = c.sameDay ? ` ⚠️ Gấp, khách nhận ${c.inTime}` : '';
-        lines.push(c.custom
-          ? `${c.done ? '✅' : '▫️'} ${c.room.name}: dọn${c.outTime ? ` lúc ${c.outTime}` : ''}${urgent}`
-          : `${c.done ? '✅' : '▫️'} ${c.room.name}: trả ${c.outTime}${urgent}`);
+        const what = c.custom ? `dọn${c.outTime ? ` lúc ${c.outTime}` : ''}` : `trả ${c.outTime}`;
+        lines.push(`- ${c.room.name}: ${what}${c.done ? ' (đã dọn)' : ''}${urgent}`);
         if (c.note) lines.push(`   📝 ${c.note}`);
       }
     }
