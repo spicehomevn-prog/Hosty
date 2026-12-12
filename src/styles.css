@@ -1770,3 +1770,10 @@ input.switch:checked::after { transform: translateX(18px); }
 .idle-compose textarea { font-size: 13.5px; line-height: 1.45; resize: vertical; }
 .btn.tiny.danger { color: var(--pink-ink); border-color: var(--pink-ink); }
 .idle-compose a.btn { text-decoration: none; }
+.xl-why-btn { margin: 2px 0 8px; font-size: 13.5px; }
+.xl-why { display: grid; gap: 10px; margin: 4px 0 12px; padding: 12px; border-radius: 14px; background: var(--bg-2, #F6F4FB); border: 1px solid var(--line); font-size: 13.5px; }
+.xl-why .row { justify-content: space-between; align-items: center; }
+.xl-why-link { display: grid; gap: 4px; }
+.xl-why-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.xl-why-link ul { margin: 0; padding-left: 16px; display: grid; gap: 6px; }
+.xl-unread { color: #A76B00; font-weight: 600; }

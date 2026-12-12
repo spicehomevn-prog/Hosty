@@ -36,7 +36,9 @@ export async function eventsOf(cal, { maxAge = 0 } = {}) {
     return events;
   } catch {
     const c = cached || await getJSON(cacheName, { etag: false }).catch(() => null);
-    return c?.data?.events || [];
+    const evs = [...(c?.data?.events || [])];
+    evs.stale = c?.data?.at || -1; // tải lỗi: đang dùng bản lưu lúc này (-1 = chưa có bản lưu)
+    return evs;
   }
 }
 

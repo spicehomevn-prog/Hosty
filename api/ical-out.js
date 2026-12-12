@@ -7,10 +7,7 @@ import { customRrule } from '../src/lib/tasks.js';
 import { createHash } from 'node:crypto';
 import { getJSON, updateJSON } from './_store.js';
 import { verifyFeed, wsFile } from './_auth.js';
-import { eventsOf } from './_feeds.js';
-import { isBlockEvent } from '../src/lib/ical.js';
-import { GENERIC } from '../src/lib/derive.js';
-import { isHourly, nightsBlockedByHour } from '../src/lib/hourly.js';
+import { echoFile, exportInputs, buildExport } from './_export.js';
 
 const CRLF = '\r\n';
 const ymd = (k) => k.replace(/-/g, '');
@@ -25,14 +22,7 @@ const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace
  *    nguồn gốc bị huỷ vẫn nhận ra. Đặt phòng thật (có tên / "Reserved"…) không bao giờ bị bỏ.
  * feedecho/<cơ sở>.json = { [phòng]: { sent: { [id lịch | '*']: { at, r: ['YYYY-MM-DD|YYYY-MM-DD'] } }, echo: { [id lịch]: { [uid]: ngày kết thúc } } } }
  */
-export const echoFile = (ws) => `feedecho/${ws}.json`;
-const nextDay = (k) => { const d = new Date(`${k}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
-/** Mọi ngày trong [s, e) đều nằm trong ít nhất một khoảng [a, b) */
-function covered(ranges, s, e) {
-  if (!ranges.length || !s || !e || e <= s) return false;
-  for (let d = s; d < e; d = nextDay(d)) if (!ranges.some(([a, b]) => a <= d && d < b)) return false;
-  return true;
-}
+export { echoFile };
 
 function sendText(res, status, text, extra = {}) {
   res.statusCode = status;
@@ -138,48 +128,9 @@ export default async function handler(req, res) {
     const room = data?.locations?.flatMap((l) => l.rooms || []).find((r) => r.id === p.r);
     if (!room) return sendText(res, 404, 'Không tìm thấy phòng');
 
-    const cals = (data.calendars || []).filter((c) => c.roomId === p.r && c.url);
-    const lists = await Promise.all(cals.map(async (c) => ({ cal: c, events: await eventsOf(c) })));
-    // đặt phòng thật của sàn nhận link (không gồm lịch khoá / ngày sàn chặn theo link Hostexa)
-    const isReal = (calId, e) => {
-      const ov = data.overrides?.[`${calId}:${e.uid || e.start}`];
-      if (ov?.blocked === false) return true;
-      if (ov?.blocked === true || !e.summary) return false; // bản đệm cũ không có tiêu đề -> coi là lịch khoá
-      return !isBlockEvent(e.summary) && !GENERIC.test(e.summary);
-    };
-    const own = new Set((lists.find((l) => l.cal.id === p.x)?.events || []).filter((e) => isReal(p.x, e)).map((e) => `${e.start}|${e.end}`));
-
-    // bản chép lại ngày chặn của Hostexa trên các sàn khác (xem chú thích echoFile)
-    const memo = (await getJSON(echoFile(p.w), { etag: false }).catch(() => null))?.data || {};
-    const mem = memo[p.r] || {};
-    const sentTo = (calId) => [...(mem.sent?.[calId]?.r || []), ...(mem.sent?.['*']?.r || [])].map((k) => k.split('|'));
-    const newEcho = {};
-    const isEcho = (calId, e) => {
-      if (isReal(calId, e)) return false;
-      const k = e.uid || `${e.start}|${e.end}`;
-      if (mem.echo?.[calId]?.[k]) return true;
-      if (covered(sentTo(calId), e.start, e.end)) { (newEcho[calId] ||= {})[k] = e.end; return true; }
-      return false;
-    };
-
+    const { cals, lists, mem } = await exportInputs(p.w, data, p.r);
+    const { ranges, newEcho, cutoff } = buildExport({ data, p, lists, mem, cals });
     const today = new Date().toISOString().slice(0, 10);
-    const cutoff = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-    const ranges = new Map();
-    const add = (start, end, { skipOwn = true } = {}) => {
-      if (!start || !end || end <= start || end < cutoff) return;
-      const k = `${start}|${end}`;
-      if (skipOwn && own.has(k)) return; // bản chép ngược đặt phòng của chính sàn nhận link
-      ranges.set(k, { start, end });
-    };
-    for (const l of lists) if (l.cal.id !== p.x) for (const e of l.events) if (!isEcho(l.cal.id, e)) add(e.start, e.end);
-    // đặt phòng trực tiếp luôn được xuất
-    // lượt theo giờ: chỉ chặn các đêm bị trùng giờ (khung đêm theo giờ nhận / trả của lịch sàn nhận link)
-    const ref = cals.find((c) => c.id === p.x) || cals[0] || {};
-    for (const m of data.manual || []) {
-      if (m.roomId !== p.r) continue;
-      if (isHourly(m)) for (const d of nightsBlockedByHour(m, ref.checkIn || '14:00', ref.checkOut || '12:00')) add(d, nextDay(d), { skipOwn: false });
-      else add(m.start, m.end, { skipOwn: false });
-    }
 
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const lines = [

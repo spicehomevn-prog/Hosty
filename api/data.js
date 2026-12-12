@@ -3,6 +3,7 @@
 // PUT /api/data { ws, baseVersion, data }   -> { version, updatedAt }   (409 nếu bản trên máy chủ đã đổi)
 import { route, send, readBody, query, HttpError, MAX_BYTES } from './_http.js';
 import { getJSON, putJSON, ConflictError } from './_store.js';
+import { exportInputs, buildExport } from './_export.js';
 import { requireUser, canAccess, wsFile, signFeed, getWorkspace, touchSeen } from './_auth.js';
 import { planExpired, planOf, limitError } from '../src/lib/plan.js';
 import { siteUrl } from '../site.config.js';
@@ -51,6 +52,34 @@ function checkMemberChange(prev, next, user) {
   }
 }
 
+/**
+ * "Xem ngày đang chặn": với một phòng, mỗi link xuất (từng sàn + link chung) đang gửi những ngày nào, do nguồn nào,
+ * và sàn đọc link đó lần cuối lúc nào (feedecho). Dùng đúng hàm của link .ics (buildExport) nên không lệch nhau.
+ */
+async function explainRoom(user, ws, data, roomId) {
+  if (user.role === 'member') throw new HttpError(403, 'Chỉ admin cơ sở xem được link xuất lịch');
+  const room = (data?.locations || []).flatMap((l) => l.rooms || []).find((r) => r.id === roomId);
+  if (!room) throw new HttpError(404, 'Không tìm thấy phòng');
+  const { cals, lists, mem } = await exportInputs(ws, data, roomId);
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const one = (x) => {
+    const { ranges } = buildExport({ data, p: { w: ws, r: roomId, x }, lists, mem, cals });
+    const read = mem.sent?.[x || '*'];
+    return {
+      key: x || '*', platform: x ? cals.find((c) => c.id === x)?.platform || '' : '',
+      lastRead: read?.at || 0,
+      ranges: [...ranges.values()].filter((r) => r.end > today).sort((a, b) => (a.start < b.start ? -1 : 1)),
+    };
+  };
+  const links = [...cals.map((c) => one(c.id)), one(undefined)];
+  const stale = lists.filter((l) => l.events.stale).map((l) => ({ calId: l.cal.id, platform: l.cal.platform, at: l.events.stale }));
+  const kept = lists.flatMap((l) => l.events.filter((e) => e.kept && e.end > today).map((e) => ({ platform: l.cal.platform, start: e.start, end: e.end })));
+  // link chung đang được một sàn đọc trong khi phòng đã kết nối lịch sàn -> rất có thể dán nhầm vào sàn đã kết nối
+  const allRead = mem.sent?.['*']?.at || 0;
+  const warnAll = cals.length > 0 && allRead > Date.now() - 3 * 864e5;
+  return { roomId, roomName: room.name, links, stale, kept, warnAll };
+}
+
 /** Link xuất lịch iCal cho từng phòng (chỉ admin cơ sở / chủ hệ thống) */
 function exportLinks(req, user, ws, data) {
   if (user.role === 'member') throw new HttpError(403, 'Chỉ admin cơ sở xem được link xuất lịch');
@@ -80,9 +109,10 @@ export default route(async (req, res) => {
   if (req.method === 'GET') {
     const ws = query(req).get('ws');
     if (!ws || !canAccess(user, ws)) throw new HttpError(403, 'Không có quyền với cơ sở này');
-    if (!query(req).get('links')) await touchSeen(user.id); // mở app / đồng bộ = còn hoạt động (cơ sở Miễn phí không bị xoá vì bỏ quên)
+    if (!query(req).get('links') && !query(req).get('explain')) await touchSeen(user.id); // mở app / đồng bộ = còn hoạt động (cơ sở Miễn phí không bị xoá vì bỏ quên)
     const cur = await getJSON(wsFile(ws), { etag: false });
     if (query(req).get('links')) return send(res, 200, { links: exportLinks(req, user, ws, cur?.data?.data) });
+    if (query(req).get('explain')) return send(res, 200, await explainRoom(user, ws, cur?.data?.data, query(req).get('explain')));
     if (!cur) return send(res, 200, { version: 0, updatedAt: 0, updatedBy: '', data: null });
     const { version, updatedAt, updatedBy, data } = cur.data;
     // thành viên chỉ nhận dữ liệu trong phạm vi địa điểm được gán (Dọn phòng: không có tên khách / sàn / link lịch)
