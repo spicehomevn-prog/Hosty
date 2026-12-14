@@ -338,7 +338,7 @@ export function planReportImport(rows, { platform, roomOf = {}, bookings, prices
  * Lịch sử nhập file doanh thu (fin.imports, mới nhất trước, giữ IMPORT_KEEP lần) để hoàn tác lần nhập nhầm.
  * prev: giá trị cũ của mọi khoá lần nhập đụng tới (null = trước đó chưa có); set: dấu `at` của mục lần nhập ghi (null = lần nhập xoá mục đó).
  */
-export const IMPORT_KEEP = 5;
+export const IMPORT_KEEP = 10;
 export function importRecord(prices = {}, entries = {}, meta = {}) {
   const prev = {}; const set = {};
   let count = 0; let total = 0;
@@ -347,7 +347,24 @@ export function importRecord(prices = {}, entries = {}, meta = {}) {
     set[k] = e ? (e.at ?? 0) : null;
     if (e) { count += 1; total += Number(e.amount) || 0; }
   }
-  return { id: meta.id || `imp${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: meta.at || Date.now(), by: meta.by || '', platform: meta.platform || '', file: meta.file || '', month: meta.month || '', count, total, prev, set };
+  const rows = Object.entries(entries).filter(([, e]) => e).map(([k, e]) => importRow(k, e, prices[k]));
+  return { id: meta.id || `imp${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: meta.at || Date.now(), by: meta.by || '', platform: meta.platform || '', file: meta.file || '', month: meta.month || '', count, total, prev, set, rows };
+}
+// dòng gọn để xem lại 1 lần nhập: số tiền mới + số trước đó (old null = thêm mới)
+const importRow = (key, e, before) => ({ key, roomId: e.roomId || '', start: e.start || '', end: e.end || '', guest: e.guest || '', ref: e.ref || '', amount: Number(e.amount) || 0, old: before?.amount ?? null });
+
+/** Các dòng của 1 lần nhập (bản ghi cũ chưa có rows thì dựng từ set + prev + giá hiện tại), kèm changed = mục đã bị sửa sau lần nhập */
+export function importRows(rec, prices = {}) {
+  const changed = (k) => { const at = rec.set?.[k]; const cur = prices[k]; return at == null ? cur != null : !(cur != null && (cur.at ?? 0) === at); };
+  const rows = rec.rows || Object.entries(rec.set || {}).filter(([, at]) => at != null).map(([k]) => importRow(k, prices[k] || {}, rec.prev?.[k]));
+  return rows.map((r) => ({ ...r, changed: changed(r.key) })).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0));
+}
+
+/** Tháng có trong 1 lần nhập (theo ngày nhận phòng) -> [{ month, count }] tăng dần */
+export function importMonths(rec, prices = {}) {
+  const n = {};
+  for (const r of importRows(rec, prices)) if (r.start) n[r.start.slice(0, 7)] = (n[r.start.slice(0, 7)] || 0) + 1;
+  return Object.entries(n).sort().map(([month, count]) => ({ month, count }));
 }
 export const pushImport = (list, rec) => [rec, ...(list || []).filter((r) => r.id !== rec.id)].slice(0, IMPORT_KEEP);
 

@@ -62,7 +62,7 @@ export function DirectImport({ month: m0, chips, onClose }) {
     <Sheet open onClose={onClose} title="Nhập file báo cáo từ sàn"
       footer={plan ? <button className="btn primary block" disabled={!s.updated} onClick={apply}>{s.updated ? `Điền giá ${s.updated} đặt phòng` : 'Không có gì thay đổi'}</button> : null}>
       {chips}
-      <ImportHistory />
+      <ImportHistory month={m} />
       <div className="di-step">
         <span className="di-num">1</span>
         <div>

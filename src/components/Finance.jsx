@@ -9,6 +9,7 @@ import { fmtVND, fmtShort } from '../lib/money.js';
 import { todayKey, addMonths, monthTitle, dm } from '../lib/dates.js';
 import { PriceSheet, ExpenseSheet, HistorySheet, FinanceSettings } from './FinanceSheets.jsx';
 import { ImportReport } from './ImportReport.jsx';
+import { ImportLog } from './ImportHistory.jsx';
 import { CancelSheet } from './BookingSheet.jsx';
 import { RateCalendar } from './RateCalendar.jsx';
 
@@ -59,6 +60,7 @@ export default function Finance({ api }) {
         <div className="row gap8">
           <button className="icon-btn" onClick={() => open('rates')} aria-label="Bảng giá phòng"><Pricing size={18} /></button>
           <button className="icon-btn" onClick={() => open('import')} aria-label="Nhập file báo cáo từ sàn"><Upload size={18} /></button>
+          <button className="icon-btn has-count" onClick={() => open('imports')} aria-label="Lịch sử file doanh thu" title="Lịch sử file doanh thu"><History size={18} />{fin.imports?.length > 0 && <span className="icon-count">{fin.imports.length}</span>}</button>
           <button className="icon-btn" onClick={() => open('settings')} aria-label="Cài đặt tài chính"><Settings2 size={18} /></button>
         </div>
       </header>
@@ -217,6 +219,7 @@ export default function Finance({ api }) {
           <div className="row gap8 wrap">
             <button className="btn primary" onClick={() => open('history', month)}><Pencil size={16} /> Số tổng {mLabel(month)}</button>
             <button className="btn ghost" onClick={() => open('import')}><Upload size={16} /> Tải file báo cáo</button>
+            <button className="btn ghost" onClick={() => open('imports')}><History size={16} /> Lịch sử file đã tải{fin.imports?.length ? ` (${fin.imports.length})` : ''}</button>
           </div>
         </div>
       </div>
@@ -228,6 +231,7 @@ export default function Finance({ api }) {
       {sheet?.type === 'settings' && <FinanceSettings onClose={() => setSheet(null)} onOpenRates={() => open('rates')} focus={sheet.data} />}
       {sheet?.type === 'rates' && <RateCalendar onClose={() => setSheet(null)} initialRoom={sheet.data} onOpenOta={sess.plan.has('ota') ? () => open('settings', 'ota') : null} />}
       {sheet?.type === 'import' && <ImportReport month={month} onClose={() => setSheet(null)} />}
+      {sheet?.type === 'imports' && <ImportLog month={month} onClose={() => setSheet(null)} onImport={() => open('import')} />}
     </div>
   );
 }

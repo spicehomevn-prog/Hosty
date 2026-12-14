@@ -98,7 +98,7 @@ export function ImportReport({ onClose, month }) {
     <Sheet open onClose={onClose} title="Nhập file báo cáo từ sàn"
       footer={parsed ? <button className="btn primary block" disabled={!parsed.bookings.length || (foreign && !rate)} onClick={run}>Nhập {parsed.bookings.length} đặt phòng</button> : null}>
       {chips}
-      <ImportHistory />
+      <ImportHistory month={month} />
       {GUIDE[platform] && <p className="fin-note">{GUIDE[platform]}</p>}
       <button className="drop" onClick={() => fileRef.current?.click()}>
         <Upload size={22} />
