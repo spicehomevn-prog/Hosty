@@ -5,7 +5,8 @@ import { useFinance } from '../lib/finance.jsx';
 import { getBookings, allRooms } from '../lib/derive.js';
 import { readRows, detect, toBookings, guessRoom, FIELD_LABEL } from '../lib/report.js';
 import { fmtVND } from '../lib/money.js';
-import { planReportImport } from '../lib/fin.js';
+import { planReportImport, importRecord, mainMonth } from '../lib/fin.js';
+import { ImportHistory } from './ImportHistory.jsx';
 import { DirectImport } from './DirectImport.jsx';
 import { DIRECT } from '../lib/directPrices.js';
 import { dm } from '../lib/dates.js';
@@ -63,9 +64,17 @@ export function ImportReport({ onClose, month }) {
     return planReportImport(parsed.bookings, { platform, roomOf, bookings: getBookings(state), prices: fin.prices || {}, mul: mul || 1, by: user?.name || '' });
   }, [parsed, platform, roomOf, state, fin.prices, foreign, rate, user?.name]);
 
+  // file chủ yếu là đặt phòng của tháng khác tháng đang xem ở Tài chính -> nhắc (vẫn cho nhập)
+  const off = useMemo(() => {
+    const mm = parsed ? mainMonth(parsed.bookings) : null;
+    return mm && month && mm.month !== month && mm.share >= 0.6 ? mm : null;
+  }, [parsed, month]);
+  const mLabel = (k) => `${Number(k.slice(5, 7))}/${k.slice(0, 4)}`;
+
   const run = () => {
     if (!plan || (foreign && !rate)) return;
-    dispatch({ type: 'PRICES', entries: plan.entries });
+    const record = importRecord(fin.prices || {}, plan.entries, { platform, file: file?.name || '', by: user?.name || '', month: off?.month || '' });
+    dispatch({ type: 'IMPORT_APPLY', entries: plan.entries, record });
     dispatch({ type: 'ROOMMAP', platform, map: roomOf });
     const s = plan.summary;
     toast([s.updated && `Đã cập nhật ${s.updated} booking ${platform}`, s.added && `thêm ${s.added} đặt phòng cũ`].filter(Boolean).join(' · ') || 'Không có gì để nhập');
@@ -89,6 +98,7 @@ export function ImportReport({ onClose, month }) {
     <Sheet open onClose={onClose} title="Nhập file báo cáo từ sàn"
       footer={parsed ? <button className="btn primary block" disabled={!parsed.bookings.length || (foreign && !rate)} onClick={run}>Nhập {parsed.bookings.length} đặt phòng</button> : null}>
       {chips}
+      <ImportHistory />
       {GUIDE[platform] && <p className="fin-note">{GUIDE[platform]}</p>}
       <button className="drop" onClick={() => fileRef.current?.click()}>
         <Upload size={22} />
@@ -105,6 +115,7 @@ export function ImportReport({ onClose, month }) {
             <span><b>{parsed.bookings.length} đặt phòng · {fmtVND(total)}{foreign ? ` (${foreign})` : ''}</b>
               <small>{skippedN ? `Bỏ qua ${skippedN} dòng: ${parsed.skipped.cancelled} đã huỷ, ${parsed.skipped.other} không phải đặt phòng, ${parsed.skipped.invalid} thiếu ngày/giá` : 'Không có dòng nào bị bỏ qua'}</small></span>
           </div>
+          {off && <p className="price-gap"><b>File này chủ yếu là đặt phòng tháng {mLabel(off.month)}</b>Bạn đang xem tháng {mLabel(month)} ở Tài chính. Vẫn nhập được (doanh thu tự vào đúng tháng của đặt phòng); nếu chọn nhầm file thì chọn lại.</p>}
           {foreign && (
             <Field label={`Tỉ giá: 1 ${foreign} = ? ₫`} hint="File báo cáo dùng ngoại tệ, cần đổi sang VND">
               <MoneyInput value={rate} onChange={setRate} placeholder="VD: 25.400" />
@@ -125,7 +136,8 @@ export function ImportReport({ onClose, month }) {
           ))}
           {plan && (
             <div className="imp-plan">
-              {plan.summary.updated > 0 && <p><b>{plan.summary.updated}</b> booking {platform} trên lịch sẽ được cập nhật doanh thu theo file{plan.summary.replacedManual ? ` (trong đó ${plan.summary.replacedManual} giá nhập tay được thay bằng số trong file)` : ''}</p>}
+              {plan.summary.updated > 0 && <p><b>{plan.summary.updated}</b> đặt phòng {platform} đã có sẽ được cập nhật doanh thu theo file (ghi đè, không cộng thêm){plan.summary.replacedManual ? ` (trong đó ${plan.summary.replacedManual} giá nhập tay được thay bằng số trong file)` : ''}</p>}
+              {(plan.summary.same > 0 || plan.summary.merged > 0 || plan.summary.dupInFile > 0) && <p><b>Không tính chồng:</b> {[plan.summary.same && `${plan.summary.same} đặt phòng đã ghi nhận từ lần nhập trước, số tiền không đổi`, plan.summary.merged && `${plan.summary.merged} bản ghi cũ trùng được gộp lại`, plan.summary.dupInFile && `${plan.summary.dupInFile} dòng lặp lại trong file bị bỏ qua`].filter(Boolean).join(' · ')}</p>}
               {plan.summary.added > 0 && <p><b>{plan.summary.added}</b> đặt phòng không còn trên lịch → thêm vào sổ{plan.summary.noRoom ? ` · ${plan.summary.noRoom} dòng chưa gắn phòng (chọn phòng ở trên)` : ''}</p>}
               <p className="muted">Không thay đổi đặt phòng trực tiếp và các sàn khác.</p>
             </div>

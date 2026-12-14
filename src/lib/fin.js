@@ -4,7 +4,7 @@ import { PLATFORMS } from './platforms.js';
 import { isHourly } from './hourly.js';
 import { coveredByDirect } from './derive.js';
 
-export const FIN_KEYS = ['settings', 'rateTable', 'dayDiscount', 'stayDiscount', 'otaListings', 'otaRates', 'otaRun', 'prices', 'expenses', 'history', 'roomMap', 'directRates', 'platformRates', 'otaManual', 'services', 'hourRates'];
+export const FIN_KEYS = ['settings', 'rateTable', 'dayDiscount', 'stayDiscount', 'otaListings', 'otaRates', 'otaRun', 'prices', 'expenses', 'history', 'roomMap', 'directRates', 'platformRates', 'otaManual', 'services', 'hourRates', 'imports'];
 export const DEFAULT_FEES = { Airbnb: 15, 'Booking.com': 15, Agoda: 18, Traveloka: 15, Expedia: 18, 'Trực tiếp': 0 };
 export const EXPENSE_GROUPS = ['Điện nước', 'Internet', 'Vật tư', 'Sửa chữa', 'Thuê nhà', 'Khác'];
 export const WEEK_NIGHTS = 7;
@@ -12,7 +12,7 @@ export const MONTH_NIGHTS = 28;
 
 export const emptyFin = () => ({
   settings: { taxOn: true, taxRate: 7, fees: { ...DEFAULT_FEES } },
-  rateTable: {}, dayDiscount: {}, stayDiscount: {}, otaListings: {}, otaRates: {}, otaRun: null, prices: {}, expenses: [], history: {}, roomMap: {}, directRates: {}, platformRates: {}, otaManual: null, services: [], hourRates: {},
+  rateTable: {}, dayDiscount: {}, stayDiscount: {}, otaListings: {}, otaRates: {}, otaRun: null, prices: {}, expenses: [], history: {}, roomMap: {}, directRates: {}, platformRates: {}, otaManual: null, services: [], hourRates: {}, imports: [],
 });
 export const pickFin = (f) => {
   const e = emptyFin();
@@ -290,23 +290,40 @@ export function planReportImport(rows, { platform, roomOf = {}, bookings, prices
   const list = sameSourceList(bookings, platform);
   const taken = new Set();
   const entries = {}; const items = [];
-  const sum = { updated: 0, added: 0, replacedManual: 0, noRoom: 0 };
+  const sum = { updated: 0, added: 0, replacedManual: 0, noRoom: 0, same: 0, dupInFile: 0, merged: 0 };
+  const seen = new Set();
+  // đặt phòng đã ghi nhận từ file trước của sàn này (khoá rep:…, không còn trên lịch)
+  const repOf = (roomId, r) => Object.keys(prices).find((id) => {
+    const e = prices[id];
+    if (!id.startsWith(`rep:${platform}:`) || e?.source !== 'report') return false;
+    return (r.code && e.ref === r.code) || (roomId && e.roomId === roomId && e.start === r.start && e.end === r.end);
+  });
   for (const r of rows) {
     const roomId = roomOf[r.listing] || '';
+    // cùng đặt phòng xuất hiện 2 lần trong file (cùng mã, hoặc cùng phòng + ngày) -> chỉ ghi 1 lần
+    const sigs = [r.code && `c:${r.code}`, roomId && `s:${roomId}:${r.start}:${r.end}`].filter(Boolean);
+    if (sigs.some((g) => seen.has(g))) { sum.dupInFile += 1; continue; }
+    sigs.forEach((g) => seen.add(g));
     const hit = roomId ? matchStay(list, { roomId, start: r.start, end: r.end }, taken) : null;
     if (hit) taken.add(hit.id);
-    const key = hit ? hit.id : `rep:${platform}:${r.code || `${r.start}:${r.end}:${roomId}:${r.amount}`}`;
+    // không có trên lịch: trùng đặt phòng đã nhập từ file trước -> cập nhật đúng mục đó, không thêm mục mới
+    const prevRep = hit ? null : repOf(roomId, r);
+    const key = hit ? hit.id : prevRep || `rep:${platform}:${r.code || `${r.start}:${r.end}:${roomId}:${r.amount}`}`;
     const old = prices[key];
-    // cùng mã đặt phòng đã nhập trước đây dưới khoá khác (cùng sàn) -> bỏ bản cũ để không trùng
-    if (r.code) for (const [id, e] of Object.entries(prices)) if (id !== key && e?.source === 'report' && e.platform === platform && e.ref === r.code) entries[id] = null;
+    // cùng đặt phòng đã nhập trước đây dưới khoá khác (cùng sàn: cùng mã, hoặc cùng phòng + ngày) -> bỏ bản cũ để không tính chồng
+    for (const [id, e] of Object.entries(prices)) {
+      if (id === key || e?.source !== 'report' || e.platform !== platform) continue;
+      if ((r.code && e.ref === r.code) || (id.startsWith(`rep:${platform}:`) && roomId && e.roomId === roomId && e.start === (hit ? hit.start : r.start) && e.end === (hit ? hit.end : r.end))) { entries[id] = null; sum.merged += 1; }
+    }
     const amount = Math.round(r.amount * mul);
     entries[key] = {
       roomId, platform, guest: r.guest || old?.guest || '', start: hit ? hit.start : r.start, end: hit ? hit.end : r.end, amount,
       ...(r.fee != null ? { fee: Math.round(r.fee * mul) } : {}), source: 'report', ref: r.code || '', at: Date.now(), by,
     };
-    if (hit) { sum.updated += 1; if (old?.source === 'manual') sum.replacedManual += 1; } else sum.added += 1;
+    if (old && old.source === 'report' && old.amount === amount && (old.fee ?? null) === (entries[key].fee ?? null)) sum.same += 1;
+    if (hit || old) { sum.updated += 1; if (old?.source === 'manual') sum.replacedManual += 1; } else sum.added += 1;
     if (!roomId) sum.noRoom += 1;
-    items.push({ ...r, raw: r.amount, roomId, key, kind: hit ? 'update' : 'add', oldAmount: old?.amount ?? null, amount });
+    items.push({ ...r, raw: r.amount, roomId, key, kind: hit || old ? 'update' : 'add', oldAmount: old?.amount ?? null, amount });
   }
   // bảo vệ: chỉ giữ thao tác trên mục của đúng sàn (rep:<sàn>:… hoặc booking iCal của sàn đó)
   const allowed = new Set(list.map((b) => b.id));
@@ -315,6 +332,49 @@ export function planReportImport(rows, { platform, roomOf = {}, bookings, prices
     if (!okKey) delete entries[id];
   }
   return { entries, items, summary: sum };
+}
+
+/**
+ * Lịch sử nhập file doanh thu (fin.imports, mới nhất trước, giữ IMPORT_KEEP lần) để hoàn tác lần nhập nhầm.
+ * prev: giá trị cũ của mọi khoá lần nhập đụng tới (null = trước đó chưa có); set: dấu `at` của mục lần nhập ghi (null = lần nhập xoá mục đó).
+ */
+export const IMPORT_KEEP = 5;
+export function importRecord(prices = {}, entries = {}, meta = {}) {
+  const prev = {}; const set = {};
+  let count = 0; let total = 0;
+  for (const [k, e] of Object.entries(entries)) {
+    prev[k] = prices[k] ?? null;
+    set[k] = e ? (e.at ?? 0) : null;
+    if (e) { count += 1; total += Number(e.amount) || 0; }
+  }
+  return { id: meta.id || `imp${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: meta.at || Date.now(), by: meta.by || '', platform: meta.platform || '', file: meta.file || '', month: meta.month || '', count, total, prev, set };
+}
+export const pushImport = (list, rec) => [rec, ...(list || []).filter((r) => r.id !== rec.id)].slice(0, IMPORT_KEEP);
+
+/** Hoàn tác 1 lần nhập: chỉ trả mục về như cũ nếu mục hiện tại vẫn đúng là mục lần nhập đó ghi (đã sửa sau đó -> giữ, đếm vào kept). */
+export function undoImport(prices = {}, rec) {
+  const entries = {}; let restored = 0; let kept = 0;
+  for (const [k, at] of Object.entries(rec?.set || {})) {
+    const cur = prices[k];
+    const untouched = at == null ? cur == null : (cur != null && (cur.at ?? 0) === at);
+    if (!untouched) { kept += 1; continue; }
+    entries[k] = rec.prev?.[k] ?? null;
+    restored += 1;
+  }
+  return { entries, restored, kept };
+}
+
+/** Tháng chiếm nhiều đêm nhất trong các dòng của file ({start,end}) -> 'YYYY-MM' (để nhắc nhập nhầm tháng) */
+export function mainMonth(rows = []) {
+  const n = {};
+  for (const r of rows) {
+    if (!r?.start) continue;
+    const end = r.end && r.end > r.start ? r.end : addDays(r.start, 1);
+    for (let d = r.start; d < end; d = addDays(d, 1)) n[d.slice(0, 7)] = (n[d.slice(0, 7)] || 0) + 1;
+  }
+  const all = Object.values(n).reduce((a, b) => a + b, 0);
+  const [m, c] = Object.entries(n).sort((a, b) => b[1] - a[1])[0] || [];
+  return m ? { month: m, share: c / all } : null;
 }
 
 /**

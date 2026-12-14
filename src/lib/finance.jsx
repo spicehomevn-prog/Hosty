@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useReducer, useRef, 
 import { api } from './session.jsx';
 import { useStore } from './store.jsx';
 import { merge3, deepEqual } from './merge.js';
-import { emptyFin, pickFin, toFreeze, markGone, setDays, setPlatformDays, mergeDays, mergePlatformDays } from './fin.js';
+import { emptyFin, pickFin, toFreeze, markGone, setDays, setPlatformDays, mergeDays, mergePlatformDays, pushImport, undoImport } from './fin.js';
 import { getBookings } from './derive.js';
 import { addDays, todayKey, addMonths } from './dates.js';
 
@@ -55,6 +55,20 @@ function reducer(s, a) {
       const prices = { ...s.prices };
       for (const [id, e] of Object.entries(a.entries)) { if (e) prices[id] = e; else delete prices[id]; }
       return { ...s, prices };
+    }
+    // nhập file doanh thu: ghi giá + lưu bản ghi để hoàn tác (fin.imports)
+    case 'IMPORT_APPLY': {
+      const prices = { ...s.prices };
+      for (const [id, e] of Object.entries(a.entries)) { if (e) prices[id] = e; else delete prices[id]; }
+      return { ...s, prices, imports: pushImport(s.imports, a.record) };
+    }
+    case 'IMPORT_UNDO': {
+      const rec = (s.imports || []).find((r) => r.id === a.id);
+      if (!rec) return s;
+      const { entries } = undoImport(s.prices, rec);
+      const prices = { ...s.prices };
+      for (const [id, e] of Object.entries(entries)) { if (e) prices[id] = e; else delete prices[id]; }
+      return { ...s, prices, imports: s.imports.filter((r) => r.id !== a.id) };
     }
     case 'SAVE_EXPENSE': {
       const exists = s.expenses.some((x) => x.id === a.expense.id);

@@ -9,6 +9,8 @@ import { directRows, downloadTemplate, parseDirect, planDirect } from '../lib/di
 import { fmtVND } from '../lib/money.js';
 import { dm, addMonths } from '../lib/dates.js';
 import { Sheet, toast } from './ui.jsx';
+import { importRecord } from '../lib/fin.js';
+import { ImportHistory } from './ImportHistory.jsx';
 
 /**
  * Nhập giá đặt phòng kênh Trực tiếp bằng Excel: tải form mẫu của tháng -> điền -> tải lên -> tự điền giá.
@@ -49,7 +51,8 @@ export function DirectImport({ month: m0, chips, onClose }) {
   };
   const apply = () => {
     if (!plan?.summary.updated) return;
-    dispatch({ type: 'PRICES', entries: plan.entries });
+    const record = importRecord(fin.prices || {}, plan.entries, { platform: 'Trực tiếp', file: file?.name || '', by: user?.name || '', month: m });
+    dispatch({ type: 'IMPORT_APPLY', entries: plan.entries, record });
     toast(`Đã điền giá cho ${plan.summary.updated} đặt phòng trực tiếp`);
     onClose();
   };
@@ -59,6 +62,7 @@ export function DirectImport({ month: m0, chips, onClose }) {
     <Sheet open onClose={onClose} title="Nhập file báo cáo từ sàn"
       footer={plan ? <button className="btn primary block" disabled={!s.updated} onClick={apply}>{s.updated ? `Điền giá ${s.updated} đặt phòng` : 'Không có gì thay đổi'}</button> : null}>
       {chips}
+      <ImportHistory />
       <div className="di-step">
         <span className="di-num">1</span>
         <div>
