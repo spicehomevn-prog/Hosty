@@ -33,7 +33,8 @@ Web app (React + Vite) chạy trên Vercel. Đồng bộ lịch từ Airbnb, Boo
 - Đổi sang tên miền khác: sửa `PRIMARY_DOMAIN` trong `site.config.js`, hoặc đặt biến môi trường `SITE_URL` (vd. `https://hostexa.vn`), rồi Redeploy.
 
 ## Cài đặt trên Vercel (một lần)
-1. **Bật Vercel Blob**: project trên vercel.com → **Storage** → **Create Database** → **Blob** → đặt tên (vd. `hosty-data`) → **Create** → chọn project (tick Production/Preview/Development) → **Connect**. Vercel tự thêm biến `BLOB_READ_WRITE_TOKEN`.
+1. **Bật kho dữ liệu** (khuyên dùng Upstash, gói Free 500.000 lệnh / tháng): project trên vercel.com → **Storage** → **Create Database** → **Upstash for Redis** → vùng Singapore → **Connect** (tick Production/Preview). Đang có dữ liệu trên Blob thì giữ nguyên Blob: lần chạy đầu Hostexa tự chép sang Redis.
+   Hoặc dùng Vercel Blob: project trên vercel.com → **Storage** → **Create Database** → **Blob** → đặt tên (vd. `hosty-data`) → **Create** → chọn project (tick Production/Preview/Development) → **Connect**. Vercel tự thêm biến `BLOB_READ_WRITE_TOKEN`.
 2. **Thêm biến môi trường**: **Settings → Environment Variables**:
 
    | Tên biến | Giá trị |
@@ -99,7 +100,7 @@ Ngoài ra trong form task vẫn có **Thêm tay vào lịch** (.ics cho iPhone, 
 
 Quên mật khẩu: chủ hệ thống bấm biểu tượng chìa khoá cạnh tài khoản để đặt lại (phiên cũ trên mọi máy bị đăng xuất). Mỗi người có thể tự đổi mật khẩu ở **Cơ sở → Tài khoản**.
 
-> Gói Blob miễn phí của Vercel giới hạn dung lượng và số lượt đọc/ghi mỗi tháng. Mỗi lần đồng bộ dùng 1 lượt đọc (+1 lượt ghi nếu có thay đổi). Với vài cơ sở và chục thiết bị thường là đủ; nếu vượt, Vercel sẽ báo trong mục Usage.
+> Kho Upstash miễn phí cho 500.000 lệnh và 250 MB mỗi tháng; mỗi lần đọc hoặc ghi là 1 lệnh. (Nếu dùng Vercel Blob: gói miễn phí chỉ 10.000 lượt đọc và 2.000 lượt ghi mỗi tháng, vượt là bị khoá cả kho.)
 
 ## Chạy local
 ```bash

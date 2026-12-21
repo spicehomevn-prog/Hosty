@@ -29,7 +29,7 @@ export default defineConfig(({ mode, command }) => {
     for (const k of ['BLOB_READ_WRITE_TOKEN', 'AUTH_SECRET', 'HOSTY_OWNER_USERNAME', 'HOSTY_OWNER_PASSWORD']) {
       if (env[k]) process.env[k] = env[k];
     }
-    if (!process.env.BLOB_READ_WRITE_TOKEN) process.env.HOSTY_LOCAL_STORE = '1';
+    if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.KV_REST_API_URL) process.env.HOSTY_LOCAL_STORE = '1';
     process.env.AUTH_SECRET ||= 'hosty-local-dev-secret-change-me';
     process.env.HOSTY_OWNER_USERNAME ||= 'owner';
     process.env.HOSTY_OWNER_PASSWORD ||= 'hosty-owner';

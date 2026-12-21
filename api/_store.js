@@ -1,5 +1,6 @@
 // Lưu trữ JSON cho Hostexa.
-// - Trên Vercel: Vercel Blob (biến BLOB_READ_WRITE_TOKEN tự có khi kết nối Blob store vào project).
+// - Có Upstash Redis (KV_REST_API_URL + KV_REST_API_TOKEN, tự có khi kết nối store vào project): dùng Redis (_redis.js), không tốn thao tác Blob.
+// - Chưa có Redis: Vercel Blob (biến BLOB_READ_WRITE_TOKEN tự có khi kết nối Blob store vào project).
 // - Chạy local (npm run dev) chưa có token: file trong thư mục .hosty-sync/ của máy.
 // Mọi lần ghi có thể kèm ifMatch (ETag) để không ghi đè dữ liệu mới hơn.
 // Tiết kiệm "Simple Operations" của Vercel Blob (mỗi head / mỗi lần đọc trượt cache = 1 op):
@@ -9,6 +10,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { redisReady, redisGet, redisPut, redisDel, migrateFrom } from './_redis.js';
 
 const ROOT = 'hosty/';
 
@@ -20,6 +22,7 @@ export class ConflictError extends Error {
 export const blobAccess = () => access;
 
 export function storeMode() {
+  if (redisReady()) return 'redis';
   if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return 'blob';
   if (process.env.HOSTY_LOCAL_STORE) return 'local';
   return null;
@@ -158,6 +161,30 @@ async function blobReadFast(p, cache) {
   } catch { return blobGetPublic(p); }
 }
 
+/** Mọi file trong kho Blob (dùng 1 lần khi chuyển sang Redis). Thiếu / lỗi file nào thì dừng hẳn. */
+async function blobAll() {
+  if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) return [];
+  const mod = await import('@vercel/blob');
+  const list = [];
+  for (let cursor; ;) {
+    const r = await mod.list({ prefix: ROOT, cursor, limit: 1000, ...auth() });
+    list.push(...r.blobs);
+    if (!r.hasMore) break;
+    cursor = r.cursor;
+  }
+  const isPublic = (b) => /\.public\.blob\./.test(b.url);
+  const out = [];
+  for (let i = 0; i < list.length; i += 6) {
+    out.push(...await Promise.all(list.slice(i, i + 6).map(async (b) => {
+      const res = await mod.get(b.pathname, { access: isPublic(b) ? 'public' : 'private', useCache: false, ...auth() });
+      if (!res || res.statusCode !== 200) throw new Error(`Không đọc được ${b.pathname}`);
+      return { name: b.pathname.slice(ROOT.length), text: await new Response(res.stream).text() };
+    })));
+  }
+  return out;
+}
+migrateFrom(blobAll);
+
 async function blobDel(p) {
   const { del } = await import('@vercel/blob');
   try { await del(p, auth()); } catch { /* noop */ }
@@ -178,7 +205,10 @@ export async function getJSON(name, { etag = true, cache = false, memo: memoMs =
     if (m && Date.now() - m.at < memoMs) return m.value;
   }
   let value;
-  if (storeMode() === 'local') {
+  if (storeMode() === 'redis') {
+    value = await redisGet(name);
+    if (value && !etag) value = { ...value, etag: null };
+  } else if (storeMode() === 'local') {
     ops.simple += etag ? 2 : 1;
     value = await localGet(p);
     if (value && !etag) value = { ...value, etag: null };
@@ -194,12 +224,18 @@ export const forget = (name) => memo.delete(name);
 export async function putJSON(name, obj, opts = {}) {
   const p = ROOT + name;
   memo.delete(name);
+  if (storeMode() === 'redis') {
+    const r = await redisPut(name, obj, opts);
+    if (!r) throw new ConflictError();
+    return r;
+  }
   if (storeMode() === 'local') ops.advanced += 1;
   return storeMode() === 'local' ? localPut(p, obj, opts) : blobSet(p, obj, opts);
 }
 export async function delJSON(name) {
   const p = ROOT + name;
   memo.delete(name);
+  if (storeMode() === 'redis') return redisDel(name);
   return storeMode() === 'local' ? localDel(p) : blobDel(p);
 }
 

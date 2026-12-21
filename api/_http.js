@@ -34,7 +34,7 @@ export function route(fn, { needStore = true } = {}) {
     try {
       if (needStore) {
         const { storeMode } = await import('./_store.js');
-        if (!storeMode()) throw new HttpError(503, 'Máy chủ chưa bật lưu trữ (Vercel Blob). Xem hướng dẫn trong README.');
+        if (!storeMode()) throw new HttpError(503, 'Máy chủ chưa bật lưu trữ (Upstash Redis / Vercel Blob). Xem hướng dẫn trong README.');
       }
       await fn(req, res);
     } catch (e) {
