@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, RefreshCw, MapPin, Clock } from '../lib/icons.jsx';
+import { ChevronLeft, ChevronRight, RefreshCw, MapPin, Clock, Download } from '../lib/icons.jsx';
 import { useStore } from '../lib/store.jsx';
 import { reducedMotion } from '../lib/motion.js';
 import { getBookings, getCleanings, allRooms, roomIndex } from '../lib/derive.js';
@@ -8,6 +8,7 @@ import {
   WD_SHORT, wdShort, monthTitle, dm, timeAgo,
 } from '../lib/dates.js';
 import CleaningPanel from './CleaningPanel.jsx';
+import { ExportBookings } from './ExportBookings.jsx';
 import { at, span, endOf, roomIsHourly } from '../lib/hourly.js';
 import { useSession } from '../lib/session.jsx';
 import { can } from '../lib/perm.js';
@@ -253,6 +254,7 @@ export default function CalendarView({ api, focus }) {
   const [anchor, setAnchor] = useState(focus.date);
   const [selected, setSelected] = useState(focus.selected);
   const [locId, setLocId] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => { setAnchor(focus.date); setSelected(focus.selected); }, [focus.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   // Mở từ nút "Ghi chú": cuộn tới ô ghi chú của ngày (sau khi trang render xong và đã cuộn lên đầu)
@@ -308,7 +310,10 @@ export default function CalendarView({ api, focus }) {
             <h1>Lịch đặt phòng</h1>
             <p className="sub">Đồng bộ {timeAgo(state.lastSync)}</p>
           </div>
-          <button className="icon-btn" onClick={() => sync()} aria-label="Đồng bộ lại" disabled={syncing}><RefreshCw size={19} className={syncing ? 'spin' : ''} /></button>
+          <div className="row gap8">
+            <button className="icon-btn" onClick={() => setExporting(true)} aria-label="Xuất danh sách đặt phòng" title="Xuất PDF / Excel"><Download size={19} /></button>
+            <button className="icon-btn" onClick={() => sync()} aria-label="Đồng bộ lại" disabled={syncing}><RefreshCw size={19} className={syncing ? 'spin' : ''} /></button>
+          </div>
         </header>
 
         {state.locations.length > 1 && (
@@ -371,6 +376,7 @@ export default function CalendarView({ api, focus }) {
           selectDay={(d) => setSelected(d)}
         />
       </aside>
+      {exporting && <ExportBookings from={from} to={to} locId={locId} onClose={() => setExporting(false)} />}
     </div>
   );
 }
